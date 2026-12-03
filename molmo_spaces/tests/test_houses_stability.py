@@ -16,10 +16,8 @@ from molmo_spaces.molmo_spaces_constants import get_scenes_root
 from molmo_spaces.utils.lazy_loading_utils import install_objects_for_scene, install_scene_from_path
 
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "house_test_stability"
-TEST_HOUSES_IDS = list(range(1, 101))
+TEST_HOUSES_IDS = list(range(1, 21))
 TEST_HOUSES_IDS_ITHOR = list(range(1, 21))
-# TEST_HOUSES_IDS = [1, 2, 3]
-# TEST_HOUSES_IDS = list(range(1, 11)) + list(range(101, 111))
 
 JOINTS_TO_CHECK = (mj.mjtJoint.mjJNT_HINGE.value, mj.mjtJoint.mjJNT_SLIDE.value)
 

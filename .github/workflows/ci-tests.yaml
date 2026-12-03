@@ -67,3 +67,8 @@ jobs:
         run: |
           source .venv/bin/activate
           pytest molmo_spaces/tests/test_datagen_franka_pick_and_place.py --num-workers 2 --push-wandb
+
+      - name: Run houses stability tests
+        run: |
+          source .venv/bin/activate
+          pytest molmo_spaces/tests/test_houses_stability.py --num-workers 2
