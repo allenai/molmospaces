@@ -86,6 +86,7 @@ dev = [
     "ty>=0.0.15",
     "ipython",
     "ipdb",
+    "p_tqdm",
 ]
 visualization = [
     "matplotlib",
