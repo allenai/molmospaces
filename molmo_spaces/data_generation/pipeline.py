@@ -255,6 +255,7 @@ def save_house_trajectories(
             save_file_suffix=batch_suffix,
             save_mp4s=True,
             logger=worker_logger,
+            task_horizon=exp_config.task_horizon,
         )
         if datagen_profiler is not None:
             datagen_profiler.end("save_trajectories")
