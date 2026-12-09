@@ -6,6 +6,8 @@ This module contains:
 - Robot-specific configs: FrankaRobotConfig, RBY1Config, FloatingRUMRobotConfig
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -89,7 +91,24 @@ class ActionNoiseConfig(Config):
     max_base_rotation_noise: float = 0.05  # ~2.8 degrees max
 
 
-class BaseRobotConfig(Config):
+class RobotConfigRegistry(type(Config)):
+    configs: dict[str, BaseRobotConfig] = {}
+
+    def __init__(cls, name: str, bases: tuple[type, ...], namespace: dict[str, Any]) -> None:
+        super().__init__(name, bases, namespace)
+        if not bases or name == "BaseRobotConfig":
+            return
+
+        if robot_id := namespace.get("name"):
+            if robot_id not in RobotConfigRegistry.configs:
+                RobotConfigRegistry.configs[robot_id] = cls  # ty: ignore
+            else:
+                raise RuntimeError(
+                    f"Robot config class {name} with name={robot_id} already exists in the registry, use a different id"
+                )
+
+
+class BaseRobotConfig(Config, metaclass=RobotConfigRegistry):
     """Base configuration for robot setup."""
 
     robot_cls: type[Robot] | None
@@ -213,7 +232,7 @@ class MobileFrankaRobotConfig(BaseRobotConfig):
     robot_factory: Callable[[mj.MjData, Any], Robot] | None = MobileFrankaRobot
     robot_namespace: str = "robot_0/"
     robot_view_factory: RobotViewFactory | None = MobileFrankaDroidRobotView
-    name: str | None = "franka_droid"
+    name: str | None = "mobile_franka_droid"
     robot_xml_path: Path = Path("model.xml")
     base_size: list[float] = [0.5, 0.5, 0.58]
     init_qpos: dict[str, list[float]] = {
@@ -533,7 +552,7 @@ class BimanualYamRobotConfig(BaseRobotConfig):
     robot_factory: Callable[[mj.MjData, Any], Robot] | None = BimanualYamRobot
     robot_view_factory: RobotViewFactory | None = BimanualYamRobotView
     robot_namespace: str = "robot_0/"
-    name: str | None = "i2rt_yam"  # Use same directory as single-arm YAM
+    name: str | None = "bimanual_i2rt_yam"  # Use same directory as single-arm YAM
     robot_xml_path: Path = Path("bimanual_yam.xml")
     # Base platform size [x, y, z] - raises robot above ground
     # Wider in Y to accommodate both arms (44cm apart along Y axis)

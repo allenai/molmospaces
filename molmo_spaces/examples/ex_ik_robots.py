@@ -25,6 +25,7 @@ class Args(ExampleBaseArgs):
 class SimOptions:
     running: bool = True
     reset: bool = False
+    print: bool = False
 
 
 OPTIONS = SimOptions()
@@ -38,6 +39,8 @@ def key_callback(keycode: int) -> None:
             OPTIONS.running = not OPTIONS.running
         case 82:  # R = Reset
             OPTIONS.reset = True
+        case 80:  # P = print info
+            OPTIONS.print = True
 
 
 def main() -> int:
@@ -164,6 +167,16 @@ def main() -> int:
                     mj.mj_step(model, data)
             else:
                 mj.mj_forward(model, data)
+
+            if OPTIONS.print:
+                if gripper_movegroup_id and (
+                    gripper_movegroup := robot_view.get_gripper(gripper_movegroup_id)
+                ):
+                    assert isinstance(gripper_movegroup, GripperGroup)
+                    gripper_to_robot_pose = gripper_movegroup.leaf_frame_to_robot
+                    robot_to_world_pose = robot_view.base.pose
+                    eef_pose = robot_to_world_pose @ gripper_to_robot_pose
+
 
             viewer.sync()
 
