@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import warnings
@@ -14,6 +15,7 @@ from molmo_spaces import MOLMO_SPACES_PACKAGED_ASSETS_DIR
 from molmo_spaces.configs.robot_configs import RobotConfigRegistry
 from molmo_spaces.renderer.opengl_rendering import MjOpenGLRenderer
 from molmo_spaces.robots.robot_views.abstract import GripperGroup
+from molmo_spaces.tests.utils import push_kinematics_results_to_wandb
 
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "robot_kinematics"
 SCENE_EMPTY_XML = MOLMO_SPACES_PACKAGED_ASSETS_DIR / "scene_empty.xml"
@@ -52,7 +54,37 @@ IK_EXPECTED_TARGET_POSES: dict[str, list[EEPoseTarget]] = {
             pos=(0.40533373, 0.25410062, 0.83033345),
             quat=(0.05261382, 0.99842468, -0.01700553, -0.00952642),
         ),
-    ]
+    ],
+    "i2rt_yam": [
+        EEPoseTarget(
+            pos=(0.3748908, 0.01697168, 1.11687919),
+            quat=(0.74063693, -0.03706274, 0.67004404, 0.03353015),
+        ),
+        EEPoseTarget(
+            pos=(0.3748908, 0.01697168, 1.11687919),
+            quat=(0.7034105, 0.12482106, 0.69611429, -0.07112152),
+        ),
+        EEPoseTarget(
+            pos=(0.44485682, 0.18464118, 1.14802485),
+            quat=(0.74063693, -0.03706274, 0.67004404, 0.03353015),
+        ),
+        EEPoseTarget(
+            pos=(0.44485682, 0.18464118, 1.14802485),
+            quat=(0.72645188, 0.07409245, 0.67875244, -0.07793008),
+        ),
+        EEPoseTarget(
+            pos=(0.30066375, -0.22274855, 1.04876184),
+            quat=(0.63457999, 0.02734253, 0.77073165, 0.05033238),
+        ),
+        EEPoseTarget(
+            pos=(0.30354816, -0.19264539, 0.9463995),
+            quat=(0.60795093, 0.14028884, 0.78089184, -0.03037511),
+        ),
+        EEPoseTarget(
+            pos=(0.3224719, 0.00485227, 0.82015208),
+            quat=(0.61265992, 0.04832808, 0.78732841, 0.04925647),
+        ),
+    ],
 }
 
 
@@ -60,9 +92,10 @@ IK_EXPECTED_TARGET_POSES: dict[str, list[EEPoseTarget]] = {
     ["robot_id"],
     [
         ("franka_droid",),
+        ("i2rt_yam",),
     ],
 )
-def test_robot_ik(robot_id: str):
+def test_robot_ik(ik_hold: bool, robot_id: str):
     if robot_id not in IK_EXPECTED_TARGET_POSES:
         return
 
@@ -71,7 +104,7 @@ def test_robot_ik(robot_id: str):
 
     target_poses = IK_EXPECTED_TARGET_POSES[robot_id]
 
-    robot_config = RobotConfigRegistry.configs[robot_id]()
+    robot_config = RobotConfigRegistry.configs[robot_id]()  # ty: ignore
     if action_noise_config := robot_config.action_noise_config:
         action_noise_config.enabled = False
 
@@ -83,6 +116,12 @@ def test_robot_ik(robot_id: str):
 
     video_filepath = results_folder / "vid_ik_test.mp4"
     writer = ffmpegcv.VideoWriter(video_filepath.as_posix(), pix_fmt="rgb24", fps=60)
+
+    results_jsonfile = results_folder / "results.json"
+    results_json = {}
+    if results_jsonfile.is_file():
+        with open(results_jsonfile) as fhandle:
+            results_json = json.load(fhandle)
 
     spec = mj.MjSpec.from_file(SCENE_EMPTY_XML.as_posix())
 
@@ -137,6 +176,7 @@ def test_robot_ik(robot_id: str):
     N_STEPS = int(P2P_TIME / model.opt.timestep)
 
     reached_targets: list[bool] = [False for _ in range(len(target_poses))]
+    targets_errors: list[tuple[float, float]] = [(-1.0, -1.0) for _ in range(len(target_poses))]
     for i_target, ee_target in enumerate(target_poses):
         mj.mj_resetData(model, data)
 
@@ -199,13 +239,27 @@ def test_robot_ik(robot_id: str):
                 error_pos_mag < TOLERANCE_POS and error_ori_mag < TOLERANCE_ORIENTATION
             )
 
-            if reached_targets[i_target]:
+            targets_errors[i_target] = (error_pos_mag, error_ori_mag)
+
+            if not ik_hold and reached_targets[i_target]:
                 break
 
     writer.release()
     renderer.close()
 
-    assert all(reached_targets), f"Robot {robot_id} didn't reach all points in the path via IK"
+    success = all(reached_targets)
+
+    results_json[robot_id] = {
+        "success": success,
+        "successes": reached_targets,
+        "errors_pos": [error[0] for error in targets_errors],
+        "errors_ori": [error[1] for error in targets_errors],
+    }
+
+    with open(results_jsonfile, "w") as fhandle:
+        json.dump(results_json, fhandle, indent=4)
+
+    assert success, f"Robot {robot_id} didn't reach all points in the path via IK"
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -228,7 +282,7 @@ def setup_fn(pytestconfig):
     if push_wandb:
         capture_manager.suspend_global_capture(in_=True)
 
-        # TODO(wilbert): push results to wandb
+        push_kinematics_results_to_wandb(TEST_OUTPUT_DIR, ["franka_droid", "i2rt_yam"])
 
         capture_manager.resume_global_capture()
 
