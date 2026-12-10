@@ -92,7 +92,7 @@ class ActionNoiseConfig(Config):
 
 
 class RobotConfigRegistry(type(Config)):
-    configs: dict[str, BaseRobotConfig] = {}
+    configs: dict[str, type[BaseRobotConfig]] = {}
 
     def __init__(cls, name: str, bases: tuple[type, ...], namespace: dict[str, Any]) -> None:
         super().__init__(name, bases, namespace)
