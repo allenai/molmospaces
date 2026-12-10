@@ -5,7 +5,6 @@ import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
-import ffmpegcv
 import mujoco as mj
 import numpy as np
 import pytest
@@ -115,6 +114,10 @@ def test_robot_ik(ik_hold: bool, robot_id: str):
     results_folder.mkdir(exist_ok=True, parents=True)
 
     video_filepath = results_folder / "vid_ik_test.mp4"
+    # Lazy import: ffmpegcv raises at import time if the ffmpeg binary is missing,
+    # which would break module-import smoke tests on runners without ffmpeg.
+    import ffmpegcv
+
     writer = ffmpegcv.VideoWriter(video_filepath.as_posix(), pix_fmt="rgb24", fps=60)
 
     results_jsonfile = results_folder / "results.json"
