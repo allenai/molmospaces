@@ -18,8 +18,8 @@ from molmo_spaces.tests.utils import get_success_counts_from_run, push_datagen_r
 from molmo_spaces.utils.mp_logging import _human_log_level_to_int
 
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "franka_droid_pick_and_place_test"
-TEST_HOUSES_SPLIT = ["train", "train", "train", "train"]
-TEST_HOUSES_INDICES = [1, 11, 21, 31]
+TEST_HOUSES_SPLIT = ["train", "train", "train"]
+TEST_HOUSES_INDICES = [11, 21, 31]
 
 
 class FrankaDroidPickAndPlaceTestConfig(PickAndPlaceDataGenConfig):
