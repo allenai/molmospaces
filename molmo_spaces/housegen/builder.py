@@ -38,6 +38,7 @@ from molmo_spaces.housegen.constants import (
     VALID_VISUAL_CLASSES,
     VISUAL_CLASS,
 )
+from molmo_spaces.housegen.material_utils import resolve_object_material_rgba
 from molmo_spaces.housegen.utils import (
     NameMapping,
     ObjectNameMapping,
@@ -1444,14 +1445,9 @@ class MlSpacesSceneBuilder:
                             file=texture_info.file.as_posix(),
                             type=mj.mjtTexture.mjTEXTURE_2D,
                         )
-                if material_info.rgba is not None:
-                    mat_spec.rgba = (
-                        material.rgba
-                        if material_info.rgba[3] < THRESHOLD_TRANSPARENCY
-                        else material_info.rgba
-                    )
-                else:
-                    mat_spec.rgba = material.rgba
+                mat_spec.rgba = resolve_object_material_rgba(
+                    mat_name, material_info.rgba, material.rgba, THRESHOLD_TRANSPARENCY
+                )
             materials_to_delete.append(material)
 
         # Delete so we don't copy it when attaching
