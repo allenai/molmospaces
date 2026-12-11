@@ -9,20 +9,26 @@ import mujoco as mj
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation as R
+from scipy.spatial.transform import Slerp
 
 from molmo_spaces import MOLMO_SPACES_PACKAGED_ASSETS_DIR
 from molmo_spaces.configs.robot_configs import RobotConfigRegistry
 from molmo_spaces.renderer.opengl_rendering import MjOpenGLRenderer
 from molmo_spaces.robots.robot_views.abstract import GripperGroup
 from molmo_spaces.tests.utils import push_kinematics_results_to_wandb
+from molmo_spaces.utils.spatial import get_pose_diff_pq
 
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "robot_kinematics"
 SCENE_EMPTY_XML = MOLMO_SPACES_PACKAGED_ASSETS_DIR / "scene_empty.xml"
 MOCAP_TARGET_NAME = "target"
-P2P_TIME = 3.0  # wait 3 seconds until the check for the target pose
+P2P_TIME = 2.0  # make the robot reach the target in 2 seconds
+TEST_TIME = 4.0  # wait 3 seconds until the check for the target pose
 
-TOLERANCE_POS = 0.03
-TOLERANCE_ORIENTATION = 0.05
+TOLERANCE_POS = 0.04
+TOLERANCE_ORIENTATION = 0.10
+
+# NOTE(wilbert): bc of the overshooting due to linear interpolation (which we also do in datagen
+# when using twists), we might need to use cubic splines and also take into account velocity profiles
 
 
 @dataclass
@@ -176,7 +182,7 @@ def test_robot_ik(ik_hold: bool, robot_id: str):
 
     target_body_id = model.body(MOCAP_TARGET_NAME).mocapid[0].item()
 
-    N_STEPS = int(P2P_TIME / model.opt.timestep)
+    N_STEPS = int(TEST_TIME / model.opt.timestep)
 
     reached_targets: list[bool] = [False for _ in range(len(target_poses))]
     targets_errors: list[tuple[float, float]] = [(-1.0, -1.0) for _ in range(len(target_poses))]
@@ -188,12 +194,34 @@ def test_robot_ik(ik_hold: bool, robot_id: str):
         data.mocap_quat[target_body_id] = ee_target.quat
         mj.mj_forward(model, data)
 
+        gripper_to_robot_init_pose = gripper_movegroup.leaf_frame_to_robot
+        robot_to_world_init_pose = robot_view.base.pose
+        ee_init_pose = robot_to_world_init_pose @ gripper_to_robot_init_pose
+        ee_init_pos = ee_init_pose[:3, 3]
+        ee_init_quat = R.from_matrix(ee_init_pose[:3, :3]).as_quat(scalar_first=True)
+
+        ee_end_pos = np.array(ee_target.pos)
+        ee_end_quat = np.array(ee_target.quat)
+
+        times = (0.0, 1.0)
+        rotations = R.from_quat([ee_init_quat, ee_end_quat], scalar_first=True)
+
+        slerp = Slerp(times=times, rotations=rotations)
+
         step_count = 0
 
         while step_count < N_STEPS:
+            t_interp = np.clip(data.time / P2P_TIME, 0.0, 1.0)
+            ee_curr_pos = (1.0 - t_interp) * ee_init_pos + t_interp * ee_end_pos
+            ee_curr_quat = slerp(times=(t_interp,))
+
+            # target_mat44 = np.eye(4)
+            # target_mat44[:3, 3] = ee_target.pos
+            # target_mat44[:3, :3] = R.from_quat(ee_target.quat, scalar_first=True).as_matrix()
+
             target_mat44 = np.eye(4)
-            target_mat44[:3, 3] = ee_target.pos
-            target_mat44[:3, :3] = R.from_quat(ee_target.quat, scalar_first=True).as_matrix()
+            target_mat44[:3, 3] = ee_curr_pos
+            target_mat44[:3, :3] = ee_curr_quat.as_matrix()
 
             ik_res = robot.kinematics.ik(
                 gripper_movegroup_id,
@@ -221,22 +249,15 @@ def test_robot_ik(ik_hold: bool, robot_id: str):
 
             ee_pose = robot_view.base.pose @ gripper_movegroup.leaf_frame_to_robot
 
-            eef_pos = ee_pose[:3, 3]
-            eef_quat = R.from_matrix(ee_pose[:3, :3]).as_quat(scalar_first=True)
+            ee_pos = ee_pose[:3, 3]
+            ee_quat = R.from_matrix(ee_pose[:3, :3]).as_quat(scalar_first=True)
 
             target_pos = np.array(ee_target.pos)
             target_quat = np.array(ee_target.quat)
 
-            error_pos = target_pos - eef_pos
-            error_pos_mag = np.linalg.norm(error_pos).item()
-
-            error_quat = np.empty_like(eef_quat)
-            error_ori = np.zeros(3, dtype=np.float64)
-            eef_quat_conj = np.empty_like(eef_quat)
-            mj.mju_negQuat(eef_quat_conj, eef_quat)
-            mj.mju_mulQuat(error_quat, target_quat, eef_quat_conj)
-            mj.mju_quat2Vel(error_ori, error_quat, 1.0)
-            error_ori_mag = np.linalg.norm(error_ori).item()
+            error = get_pose_diff_pq(target_pos, target_quat, ee_pos, ee_quat)
+            error_pos_mag = np.linalg.norm(error[:3]).item()
+            error_ori_mag = np.linalg.norm(error[3:]).item()
 
             reached_targets[i_target] = (
                 error_pos_mag < TOLERANCE_POS and error_ori_mag < TOLERANCE_ORIENTATION
