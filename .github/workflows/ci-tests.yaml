@@ -59,7 +59,7 @@ jobs:
           WANDB_API_KEY: ${{ secrets.WANDB_API_KEY }}
         run: |
           source .venv/bin/activate
-          pytest molmo_spaces/tests/test_robot_kinematics.py --push-wandb
+          pytest molmo_spaces/tests/test_robot_kinematics.py --ik-hold --push-wandb
 
       - name: Run datagen test for franka-droid pick task
         env:
