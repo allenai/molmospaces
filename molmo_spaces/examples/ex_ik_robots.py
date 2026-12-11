@@ -1,13 +1,14 @@
 from dataclasses import dataclass
 
 import mujoco as mj
-import mujoco.viewer as mjviewer  # ty: ignore
+import mujoco.viewer as mjviewer
 import numpy as np
 import tyro
 from scipy.spatial.transform import Rotation as R
 
 from molmo_spaces import MOLMO_SPACES_PACKAGED_ASSETS_DIR
 from molmo_spaces.robots.robot_views.abstract import GripperGroup
+from molmo_spaces.utils.spatial import get_pose_diff_pq, get_pose_diff_tf
 
 from .common import ROBOTS_SINGLE_ARMS_INFO, ExampleBaseArgs
 
@@ -25,6 +26,7 @@ class Args(ExampleBaseArgs):
 class SimOptions:
     running: bool = True
     reset: bool = False
+    print: bool = False
 
 
 OPTIONS = SimOptions()
@@ -38,6 +40,8 @@ def key_callback(keycode: int) -> None:
             OPTIONS.running = not OPTIONS.running
         case 82:  # R = Reset
             OPTIONS.reset = True
+        case 80:  # P = print info
+            OPTIONS.print = True
 
 
 def main() -> int:
@@ -94,7 +98,7 @@ def main() -> int:
     mj.mj_forward(model, data)
 
     robot = robot_cls(data, robot_config)
-    robot_view = robot_view_factory(data, robot_config.robot_namespace)
+    robot_view = robot.robot_view
 
     robot_init_qpos = {key: np.array(val) for key, val in robot_config.init_qpos.items()}
     robot_view.set_qpos_dict(robot_init_qpos)
@@ -164,6 +168,46 @@ def main() -> int:
                     mj.mj_step(model, data)
             else:
                 mj.mj_forward(model, data)
+
+            if OPTIONS.print:
+                OPTIONS.print = False
+                if gripper_movegroup_id and (
+                    gripper_movegroup := robot_view.get_gripper(gripper_movegroup_id)
+                ):
+                    assert isinstance(gripper_movegroup, GripperGroup)
+                    gripper_to_robot_pose = gripper_movegroup.leaf_frame_to_robot
+                    robot_to_world_pose = robot_view.base.pose
+                    ee_pose = robot_to_world_pose @ gripper_to_robot_pose
+
+                    ee_pos = ee_pose[:3, 3]
+                    ee_quat = R.from_matrix(ee_pose[:3, :3]).as_quat(scalar_first=True)
+
+                    target_pos = data.body(MOCAP_TARGET_NAME).xpos
+                    target_quat = data.body(MOCAP_TARGET_NAME).xquat
+
+                    error = get_pose_diff_pq(target_pos, target_quat, ee_pos, ee_quat)
+                    error_pos_mag = np.linalg.norm(error[:3]).item()
+                    error_ori_mag = np.linalg.norm(error[3:]).item()
+
+                    target_pose = np.eye(4)
+                    target_pose[:3, 3] = target_pos
+                    target_pose[:3, :3] = data.body(MOCAP_TARGET_NAME).xmat.reshape(3, 3)
+                    error_2 = get_pose_diff_tf(target_pose, ee_pose)
+                    error_pos_mag_2 = np.linalg.norm(error_2[:3]).item()
+                    error_ori_mag_2 = np.linalg.norm(error_2[3:]).item()
+
+                    print("-" * 10)
+
+                    print(f"{ee_pos=}")
+                    print(f"{ee_quat=}")
+                    print(f"{target_pos=}")
+                    print(f"{target_quat=}")
+                    print(f"{error_pos_mag=}")
+                    print(f"{error_ori_mag=}")
+                    print(f"{error_pos_mag_2=}")
+                    print(f"{error_ori_mag_2=}")
+
+                    print("-" * 10)
 
             viewer.sync()
 

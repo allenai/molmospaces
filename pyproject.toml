@@ -87,6 +87,7 @@ dev = [
     "ipython",
     "ipdb",
     "p_tqdm",
+    "ffmpegcv",
 ]
 visualization = [
     "matplotlib",

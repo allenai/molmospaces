@@ -33,7 +33,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev libglew-dev libosmesa6-dev
+          sudo apt-get install -y libgl1-mesa-dev libglew-dev libosmesa6-dev ffmpeg
 
       - name: Set MuJoCo rendering backend
         if: runner.os == 'Linux'
@@ -53,6 +53,13 @@ jobs:
         run: |
           source .venv/bin/activate
           uv pip install --no-cache -e .[dev,mujoco,g1_humanoid,torch-cpu]
+
+      - name: Run robots kinematics test
+        env:
+          WANDB_API_KEY: ${{ secrets.WANDB_API_KEY }}
+        run: |
+          source .venv/bin/activate
+          pytest molmo_spaces/tests/test_robot_kinematics.py --ik-hold --push-wandb
 
       - name: Run datagen test for franka-droid pick task
         env:

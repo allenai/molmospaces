@@ -13,6 +13,11 @@ def pytest_addoption(parser):
         action="store_true",
         help="Whether or not to push the results to wandb",
     )
+    parser.addoption(
+        "--ik-hold",
+        action="store_true",
+        help="If set, requests the IK test to wait at the target position (see if jitters)",
+    )
 
 
 @pytest.fixture
@@ -23,3 +28,8 @@ def num_workers(request):
 @pytest.fixture
 def push_wandb(request):
     return request.config.getoption("--push-wandb")
+
+
+@pytest.fixture
+def ik_hold(request):
+    return request.config.getoption("--ik-hold")
