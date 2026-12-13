@@ -2,12 +2,14 @@ import os
 import shutil
 import warnings
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import msgspec
 import mujoco as mj
 import numpy as np
 import pytest
+import wandb
 from PIL import Image
 from scipy.spatial.transform import Rotation as R
 from tqdm import tqdm
@@ -15,6 +17,8 @@ from tqdm import tqdm
 from molmo_spaces.molmo_spaces_constants import get_scenes_root
 from molmo_spaces.renderer.opengl_rendering import MjOpenGLRenderer
 from molmo_spaces.utils.lazy_loading_utils import install_objects_for_scene, install_scene_from_path
+
+from .utils import WANDB_PROJECT_NAME
 
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "renderer"
 TEST_DATA_FOLDER = Path(__file__).parent / "data"
@@ -90,16 +94,19 @@ def take_render_for_house(house_xml: Path, house_name: str) -> np.ndarray:
     return pixels
 
 
+HOUSE_RENDER_TEST_CASES = [
+    ("ithor", "", [1, 2, 3, 4, 5]),
+    ("procthor-10k", "train", [1, 11, 21, 31, 41]),
+    ("procthor-10k", "val", [1, 11, 21, 31, 41]),
+    ("procthor-10k", "test", [1, 11, 21, 31, 41]),
+]
+
+
 @pytest.mark.parametrize(
     ["dataset", "split", "house_indices"],
-    [
-        ("ithor", "", [1, 2, 3, 4, 5]),
-        ("procthor-10k", "train", [1, 11, 21, 31, 41]),
-        ("procthor-10k", "val", [1, 11, 21, 31, 41]),
-        ("procthor-10k", "test", [1, 11, 21, 31, 41]),
-    ],
+    HOUSE_RENDER_TEST_CASES,
 )
-def test_renderer(dataset: str, split: str, house_indices: list[int]) -> None:
+def test_house_render(dataset: str, split: str, house_indices: list[int]) -> None:
     scenes_root: Path = get_scenes_root()
     if dataset == "ithor":
         house_xmls = [
@@ -137,6 +144,30 @@ def setup_fn(pytestconfig):
 
     if push_wandb:
         capture_manager.suspend_global_capture(in_=True)
+
+        DATETIME_NOW = datetime.now().strftime("%m%d%y-%H:%M:%S")
+        run_name = f"datagen-ci-{DATETIME_NOW}-renderer"
+        with wandb.init(project=WANDB_PROJECT_NAME, name=run_name) as run:
+            for dataset, split, house_indices in HOUSE_RENDER_TEST_CASES:
+                table = wandb.Table(columns=["house-name", "new-view", "expected-view", "match"])
+                for i in house_indices:
+                    house_name = f"ithor-{i}" if dataset == "ithor" else f"{dataset}-{split}-{i}"
+                    house_rgb_path = TEST_OUTPUT_DIR / house_name / "render_rgb.png"
+                    with Image.open(house_rgb_path) as pil_img:
+                        house_rgb = np.array(pil_img)
+                    # TODO(wilbert): read from the expected image data
+                    house_rgb_expected = house_rgb.copy()
+                    # TODO(wilbert): compute MSE difference to check if results are close
+                    images_match = True
+
+                    table.add_data(
+                        house_name,
+                        wandb.Image(house_rgb),
+                        wandb.Image(house_rgb_expected),
+                        images_match,
+                    )
+                log_key = "ithor" if dataset == "ithor" else f"{dataset}-{split}"
+                run.log({log_key: table})
 
         capture_manager.resume_global_capture()
 
