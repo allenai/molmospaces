@@ -1286,17 +1286,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#molmo_spaces.renderer.abstract_renderer.RENDERING_COMPLETE" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        <code class="doc-symbol doc-symbol-toc doc-symbol-attribute"></code>&nbsp;RENDERING_COMPLETE
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2441,17 +2430,6 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#molmo_spaces.renderer.abstract_renderer.RENDERING_COMPLETE" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        <code class="doc-symbol doc-symbol-toc doc-symbol-attribute"></code>&nbsp;RENDERING_COMPLETE
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
   <a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3574,35 +3552,6 @@
 
 
 
-<p><span class="doc-section-title">Attributes:</span></p>
-    <table>
-      <thead>
-        <tr>
-          <th>Name</th>
-          <th>Type</th>
-          <th>Description</th>
-        </tr>
-      </thead>
-      <tbody>
-          <tr class="doc-section-item">
-            <td><code><a class="autorefs autorefs-internal" title="            RENDERING_COMPLETE
-
-
-  
-      module-attribute
-   (molmo_spaces.renderer.abstract_renderer.RENDERING_COMPLETE)" href="#molmo_spaces.renderer.abstract_renderer.RENDERING_COMPLETE">RENDERING_COMPLETE</a></code></td>
-            <td>
-            </td>
-            <td>
-              <div class="doc-md-description">
-                
-              </div>
-            </td>
-          </tr>
-      </tbody>
-    </table>
-
-
 
 <div class="doc doc-children">
 
@@ -3611,28 +3560,6 @@
 
 
 
-
-<div class="doc doc-object doc-attribute">
-
-
-
-<h4 id="molmo_spaces.renderer.abstract_renderer.RENDERING_COMPLETE" class="doc doc-heading">
-<code class="doc-symbol doc-symbol-heading doc-symbol-attribute"></code>            <span class="doc doc-object-name doc-attribute-name">RENDERING_COMPLETE</span>
-
-
-  <span class="doc doc-labels">
-      <small class="doc doc-label doc-label-module-attribute"><code>module-attribute</code></small>
-  </span>
-
-<a href="#molmo_spaces.renderer.abstract_renderer.RENDERING_COMPLETE" class="headerlink" title="Permanent link">&para;</a></h4>
-<div class="doc-signature highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">RENDERING_COMPLETE</span> <span class="o">=</span> <span class="s1">'RENDERING_COMPLETE'</span>
-</code></pre></div>
-
-    <div class="doc doc-contents ">
-
-    </div>
-
-</div>
 
 
 
@@ -3850,15 +3777,15 @@
 
                   <details class="mkdocstrings-source">
                     <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-                    <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-12">12</a></span>
+                    <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-10">10</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-11">11</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-12">12</a></span>
 <span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-13">13</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-14">14</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-15">15</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-16">16</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-12" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-12"></a><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">mj</span><span class="o">.</span><span class="n">MjModel</span><span class="p">,</span> <span class="n">device_id</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-13" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-13"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="o">=</span> <span class="n">model</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-14" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-14"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_device_id</span> <span class="o">=</span> <span class="n">device_id</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-15" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-15"></a>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-16" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-16"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_scene</span><span class="p">:</span> <span class="n">mj</span><span class="o">.</span><span class="n">MjvScene</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-14">14</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-10" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-10"></a><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">mj</span><span class="o">.</span><span class="n">MjModel</span><span class="p">,</span> <span class="n">device_id</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-11" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-11"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_model</span> <span class="o">=</span> <span class="n">model</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-12" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-12"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_device_id</span> <span class="o">=</span> <span class="n">device_id</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-13" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-13"></a>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-14" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer--source--__codelineno-0-14"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_scene</span><span class="p">:</span> <span class="n">mj</span><span class="o">.</span><span class="n">MjvScene</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
 </code></pre></div></td></tr></table></div>
                   </details>
 
@@ -3983,9 +3910,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-43">43</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-44">44</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-43" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-43"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-44" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-44"></a><span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-41">41</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-42">42</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-41" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-41"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-42" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.close--source--__codelineno-0-42"></a><span class="k">def</span><span class="w"> </span><span class="nf">close</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4012,9 +3939,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-34">34</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-35">35</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-34" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-34"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-35" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-35"></a><span class="k">def</span><span class="w"> </span><span class="nf">disable_depth_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-32">32</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-33">33</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-32" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-32"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-33" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_depth_rendering--source--__codelineno-0-33"></a><span class="k">def</span><span class="w"> </span><span class="nf">disable_depth_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4041,9 +3968,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-40">40</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-41">41</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-40" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-40"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-41" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-41"></a><span class="k">def</span><span class="w"> </span><span class="nf">disable_segmentation_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-38">38</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-39">39</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-38" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-38"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-39" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.disable_segmentation_rendering--source--__codelineno-0-39"></a><span class="k">def</span><span class="w"> </span><span class="nf">disable_segmentation_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4070,9 +3997,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-31">31</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-32">32</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-31" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-31"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-32" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-32"></a><span class="k">def</span><span class="w"> </span><span class="nf">enable_depth_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-29">29</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-30">30</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-29" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-29"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-30" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_depth_rendering--source--__codelineno-0-30"></a><span class="k">def</span><span class="w"> </span><span class="nf">enable_depth_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4099,9 +4026,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-37">37</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-38">38</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-37" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-37"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-38" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-38"></a><span class="k">def</span><span class="w"> </span><span class="nf">enable_segmentation_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-35">35</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-36">36</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-35" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-35"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-36" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.enable_segmentation_rendering--source--__codelineno-0-36"></a><span class="k">def</span><span class="w"> </span><span class="nf">enable_segmentation_rendering</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4128,9 +4055,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-46">46</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-47">47</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-46" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-46"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-47" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-47"></a><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-44">44</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-45">45</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-44" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-44"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-45" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.render--source--__codelineno-0-45"></a><span class="k">def</span><span class="w"> </span><span class="nf">render</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
@@ -4157,9 +4084,9 @@
 
             <details class="mkdocstrings-source">
               <summary>Source code in <code>molmo_spaces/renderer/abstract_renderer.py</code></summary>
-              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-49">49</a></span>
-<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-50">50</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-49" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-49"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
-<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-50" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-50"></a><span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
+              <div class="highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-47">47</a></span>
+<span class="normal"><a href="#molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-48">48</a></span></pre></div></td><td class="code"><div><pre><span></span><code><a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-47" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-47"></a><span class="nd">@abc</span><span class="o">.</span><span class="n">abstractmethod</span>
+<a id="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-48" name="molmo_spaces.renderer.abstract_renderer.MjAbstractRenderer.update--source--__codelineno-0-48"></a><span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span> <span class="o">...</span>
 </code></pre></div></td></tr></table></div>
             </details>
     </div>
