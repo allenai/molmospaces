@@ -4,6 +4,7 @@ import warnings
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import msgspec
 import mujoco as mj
@@ -23,6 +24,10 @@ from .utils import WANDB_PROJECT_NAME
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "renderer"
 TEST_DATA_FOLDER = Path(__file__).parent / "data"
 TEST_HOUSES_RENDER_DATA = TEST_DATA_FOLDER / "render_house.yaml"
+TEST_GENERATED_DATA = TEST_DATA_FOLDER / "render_house.npz"
+TEST_RENDER_MSE_THRESHOLD = 0.1
+
+RENDER_RGB_FILENAME = "render_rgb.png"
 
 VIEWPORT: tuple[int, int] = (800, 600)
 
@@ -85,7 +90,7 @@ def take_render_for_house(house_xml: Path, house_name: str) -> np.ndarray:
     renderer.update(data, camera=cam)
     pixels = renderer.render()
 
-    img_path = TEST_OUTPUT_DIR / house_name / "render_rgb.png"
+    img_path = TEST_OUTPUT_DIR / house_name / RENDER_RGB_FILENAME
     img_path.parent.mkdir(exist_ok=True, parents=True)
 
     pil_image = Image.fromarray(pixels)
@@ -102,11 +107,37 @@ HOUSE_RENDER_TEST_CASES = [
 ]
 
 
+@pytest.fixture
+def saved_data():
+    return np.load(TEST_GENERATED_DATA, allow_pickle=True)
+
+
+def get_expected_data(
+    saved_data: Any, dataset: str, split: str
+) -> tuple[np.ndarray, dict[int, int]]:
+    house_type = "ithor" if dataset == "ithor" else f"{dataset}-{split}"
+    house_test_data = saved_data[house_type].item()
+    house_expected_images = house_test_data["images"]
+    house_indices_map = {house_idx: i for i, house_idx in enumerate(house_test_data["indices"])}
+
+    return house_expected_images, house_indices_map
+
+
 @pytest.mark.parametrize(
     ["dataset", "split", "house_indices"],
     HOUSE_RENDER_TEST_CASES,
 )
-def test_house_render(dataset: str, split: str, house_indices: list[int]) -> None:
+def test_house_render(
+    saved_data: Any,
+    dry_run: bool,
+    generate_test_data: bool,
+    dataset: str,
+    split: str,
+    house_indices: list[int],
+) -> None:
+    if dry_run:
+        return
+
     scenes_root: Path = get_scenes_root()
     if dataset == "ithor":
         house_xmls = [
@@ -119,16 +150,30 @@ def test_house_render(dataset: str, split: str, house_indices: list[int]) -> Non
         ]
         house_names = [f"{dataset}-{split}-{idx}" for idx in house_indices]
 
-    with tqdm(zip(house_xmls, house_names), total=len(house_xmls)) as pbar:
-        for house_xml, house_name in pbar:
+    expected_images, indices_reverse_map = get_expected_data(saved_data, dataset, split)
+
+    with tqdm(zip(house_indices, house_xmls, house_names), total=len(house_xmls)) as pbar:
+        for house_idx, house_xml, house_name in pbar:
             pbar.set_description(house_name)
-            take_render_for_house(house_xml, house_name)
+            new_house_image = take_render_for_house(house_xml, house_name)
+            if generate_test_data:
+                continue
+
+            exp_house_image: np.ndarray = expected_images[indices_reverse_map[house_idx]]
+            new_house_image_f64 = new_house_image.astype(np.float64) / 255.0
+            exp_house_image_f64 = exp_house_image.astype(np.float64) / 255.0
+            error = np.mean((new_house_image_f64 - exp_house_image_f64) ** 2).item()
+
+            assert error <= TEST_RENDER_MSE_THRESHOLD, "MSError of images is higher than threshold"
 
 
 @pytest.fixture(scope="module", autouse=True)
 def setup_fn(pytestconfig):
     capture_manager = pytestconfig.pluginmanager.getplugin("capturemanager")
     push_wandb = pytestconfig.getoption("--push-wandb")
+    generate_test_data = pytestconfig.getoption("--generate-test-data")
+    dry_run = pytestconfig.getoption("--dry-run")
+
     if push_wandb and not os.environ.get("WANDB_API_KEY"):
         warnings.warn(
             "--push-wandb was given but WANDB_API_KEY is not set (e.g. PR from a fork); "
@@ -137,28 +182,36 @@ def setup_fn(pytestconfig):
         )
         push_wandb = False
 
-    if TEST_OUTPUT_DIR.is_dir():
+    if not dry_run and TEST_OUTPUT_DIR.is_dir():
         shutil.rmtree(TEST_OUTPUT_DIR, ignore_errors=True)
 
     yield
 
-    if push_wandb:
+    if push_wandb and not generate_test_data:
         capture_manager.suspend_global_capture(in_=True)
+
+        saved_data = np.load(TEST_GENERATED_DATA, allow_pickle=True)
 
         DATETIME_NOW = datetime.now().strftime("%m%d%y-%H:%M:%S")
         run_name = f"datagen-ci-{DATETIME_NOW}-renderer"
         with wandb.init(project=WANDB_PROJECT_NAME, name=run_name) as run:
             for dataset, split, house_indices in HOUSE_RENDER_TEST_CASES:
+                expected_images, indices_reverse_map = get_expected_data(saved_data, dataset, split)
+
                 table = wandb.Table(columns=["house-name", "new-view", "expected-view", "match"])
                 for i in house_indices:
                     house_name = f"ithor-{i}" if dataset == "ithor" else f"{dataset}-{split}-{i}"
-                    house_rgb_path = TEST_OUTPUT_DIR / house_name / "render_rgb.png"
+                    house_rgb_path = TEST_OUTPUT_DIR / house_name / RENDER_RGB_FILENAME
                     with Image.open(house_rgb_path) as pil_img:
                         house_rgb = np.array(pil_img)
-                    # TODO(wilbert): read from the expected image data
-                    house_rgb_expected = house_rgb.copy()
-                    # TODO(wilbert): compute MSE difference to check if results are close
-                    images_match = True
+                    house_rgb_expected: np.ndarray = expected_images[indices_reverse_map[i]]
+
+                    house_rgb_f64 = house_rgb.astype(np.float64) / 255.0
+                    house_rgb_expected_f64 = house_rgb_expected.astype(np.float64) / 255.0
+
+                    error = np.mean((house_rgb_f64 - house_rgb_expected_f64) ** 2).item()
+
+                    images_match = error <= TEST_RENDER_MSE_THRESHOLD
 
                     table.add_data(
                         house_name,
@@ -170,5 +223,21 @@ def setup_fn(pytestconfig):
                 run.log({log_key: table})
 
         capture_manager.resume_global_capture()
+
+    if generate_test_data:
+        data: dict[str, Any] = {}
+        for dataset, split, house_indices in HOUSE_RENDER_TEST_CASES:
+            house_type = "ithor" if dataset == "ithor" else f"{dataset}-{split}"
+            frames = []
+            for i in house_indices:
+                house_name = f"{house_type}-{i}"
+                house_rgb_path = TEST_OUTPUT_DIR / house_name / RENDER_RGB_FILENAME
+                with Image.open(house_rgb_path) as pil_img:
+                    house_rgb = np.array(pil_img)
+                frames.append(house_rgb)
+
+            data[house_type] = {"images": np.stack(frames, axis=0), "indices": house_indices}
+
+        np.savez_compressed(TEST_GENERATED_DATA, **data)
 
     print("TEST DONE")

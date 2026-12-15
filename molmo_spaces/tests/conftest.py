@@ -18,6 +18,16 @@ def pytest_addoption(parser):
         action="store_true",
         help="If set, requests the IK test to wait at the target position (see if jitters)",
     )
+    parser.addoption(
+        "--generate-test-data",
+        action="store_true",
+        help="If set, each test will regenerate its own test data so it can be updated upstream",
+    )
+    parser.addoption(
+        "--dry-run",
+        action="store_true",
+        help="If set, the actual tests won't run, only the last stage after all tests should finish",
+    )
 
 
 @pytest.fixture
@@ -33,3 +43,13 @@ def push_wandb(request):
 @pytest.fixture
 def ik_hold(request):
     return request.config.getoption("--ik-hold")
+
+
+@pytest.fixture
+def generate_test_data(request):
+    return request.config.getoption("--generate-test-data")
+
+
+@pytest.fixture
+def dry_run(request):
+    return request.config.getoption("--dry-run")
