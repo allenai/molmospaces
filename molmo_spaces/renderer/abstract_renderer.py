@@ -3,8 +3,6 @@ from typing import Any
 
 import mujoco as mj
 
-RENDERING_COMPLETE = "RENDERING_COMPLETE"
-
 
 class MjAbstractRenderer(abc.ABC):
     render_outputs: list[Any]
