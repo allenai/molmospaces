@@ -124,24 +124,28 @@ def test_house_scenemap(
                 continue
 
             expected_image = saved_frames[house_name]
-            expected_info = saved_info[house_name]
+            exp_info = saved_info[house_name]
 
             assert np.array_equal(new_image, expected_image), (
                 f"New occupancy map image doesn't match expected one for house '{house_name}'"
             )
 
-            assert np.allclose(new_info["map_to_world"], expected_info["map_to_world"]), (
+            assert np.allclose(new_info["map_to_world"], exp_info["map_to_world"]), (
                 f"Info entry 'map_to_world' doesn't match expected one for house '{house_name}'"
             )
-            assert np.allclose(new_info["world_to_map"], expected_info["world_to_map"]), (
+            assert np.allclose(new_info["world_to_map"], exp_info["world_to_map"]), (
                 f"Info entry 'world_to_map' doesn't match expected one for house '{house_name}'"
             )
-            assert abs(new_info["px_per_m"] - expected_info["px_per_m"]) < 1e-3, (
+            assert abs(new_info["px_per_m"] - exp_info["px_per_m"]) < 1e-3, (
                 f"Info entry 'px_per_m' doesn't match expected one for house '{house_name}'"
             )
-
-            if new_info["room_ids_to_name"] is None and expected_info["room_ids_to_name"] is None:
-                continue
+            if exp_info["room_ids_to_name"] is not None:
+                exp_info["room_ids_to_name"] = {
+                    int(key): val for key, val in exp_info["room_ids_to_name"].items()
+                }
+            assert new_info["room_ids_to_name"] == exp_info["room_ids_to_name"], (
+                f"Info entry 'room_ids_to_name' doesn't match expected one for house '{house_name}'"
+            )
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -168,30 +172,53 @@ def setup_fn(pytestconfig):
         capture_manager.suspend_global_capture(in_=True)
 
         saved_frames = np.load(TEST_GENERATED_DATA_FRAMES, allow_pickle=True)
-        # saved_info = {}
-        # with open(TEST_GENERATED_DATA_INFO) as fhandle:
-        #     saved_info = json.load(fhandle)
+        saved_info = {}
+        with open(TEST_GENERATED_DATA_INFO) as fhandle:
+            saved_info = json.load(fhandle)
 
         DATETIME_NOW = datetime.now().strftime("%m%d%y-%H:%M:%S")
-        run_name = f"datagen-ci-{DATETIME_NOW}-renderer"
+        run_name = f"datagen-ci-{DATETIME_NOW}-scenemaps"
         with wandb.init(project=WANDB_PROJECT_NAME, name=run_name) as run:
             for dataset, split, house_indices in HOUSE_RENDER_TEST_CASES:
-                table = wandb.Table(columns=["house-name", "new-view", "expected-view", "match"])
+                table = wandb.Table(
+                    columns=["house-name", "new-view", "expected-view", "match-views", "match-info"]
+                )
                 for i in house_indices:
                     house_name = f"ithor-{i}" if dataset == "ithor" else f"{dataset}-{split}-{i}"
                     scenemap_filepath = TEST_OUTPUT_DIR / house_name / SCENEMAP_FILENAME
                     with Image.open(scenemap_filepath) as pil_img:
                         new_frame = np.array(pil_img)
-                    expected_frame: np.ndarray = saved_frames[house_name]
+                        new_info = {
+                            "world_to_map": np.array(json.loads(pil_img.info["world_to_map"])),
+                            "map_to_world": np.array(json.loads(pil_img.info["map_to_world"])),
+                            "px_per_m": json.loads(pil_img.info["px_per_m"]),
+                            "room_ids_to_name": json.loads(pil_img.info["room_ids_to_name"]),
+                        }
+                        if new_info["room_ids_to_name"] is not None:
+                            new_info["room_ids_to_name"] = {
+                                int(key): val for key, val in new_info["room_ids_to_name"].items()
+                            }
+                    exp_frame: np.ndarray = saved_frames[house_name]
+                    exp_info = saved_info[house_name]
+                    if exp_info["room_ids_to_name"] is not None:
+                        exp_info["room_ids_to_name"] = {
+                            int(key): val for key, val in exp_info["room_ids_to_name"].items()
+                        }
 
-                    frames_match = np.array_equal(new_frame, expected_frame)
-                    info_match = True
+                    frames_match = np.array_equal(new_frame, exp_frame)
+                    info_match = (
+                        np.allclose(new_info["world_to_map"], exp_info["world_to_map"])
+                        and np.allclose(new_info["map_to_world"], exp_info["map_to_world"])
+                        and abs(new_info["px_per_m"] - exp_info["px_per_m"]) < 1e-3
+                        and new_info["room_ids_to_name"] == exp_info["room_ids_to_name"]
+                    )
 
                     table.add_data(
                         house_name,
                         wandb.Image(new_frame),
-                        wandb.Image(expected_frame),
-                        frames_match and info_match,
+                        wandb.Image(exp_frame),
+                        frames_match,
+                        info_match,
                     )
                 log_key = "ithor" if dataset == "ithor" else f"{dataset}-{split}"
                 run.log({log_key: table})
