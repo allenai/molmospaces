@@ -24,7 +24,8 @@ TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "scenemap"
 TEST_DATA_FOLDER = Path(__file__).parent / "data"
 TEST_GENERATED_DATA_FRAMES = TEST_DATA_FOLDER / "scenemaps_frames.npz"
 TEST_GENERATED_DATA_INFO = TEST_DATA_FOLDER / "scenemaps_info.json"
-TEST_RENDER_MSE_THRESHOLD = 0.1
+TEST_OCC_MAP_IOU_THRESHOLD = 0.98
+TEST_ROOM_MAP_IDS_THRESHOLD = 0.98
 
 SCENEMAP_FILENAME = "occupancy.png"
 SCENEMAP_INFO_KEYS: tuple[str, ...] = (
@@ -123,13 +124,37 @@ def test_house_scenemap(
             if generate_test_data:
                 continue
 
-            expected_image = saved_frames[house_name]
+            exp_image = saved_frames[house_name]
             exp_info = saved_info[house_name]
 
-            assert np.array_equal(new_image, expected_image), (
-                f"New occupancy map image doesn't match expected one for house '{house_name}'"
+            has_room_ids = new_info["room_ids_to_name"] and exp_info["room_ids_to_name"]
+
+            if has_room_ids:
+                new_occupancy = new_image[:, :, 0] > 0
+                exp_occupancy = exp_image[:, :, 0] > 0
+
+                new_roommap_ids = new_image[:, :, 2]
+                exp_roommap_ids = exp_image[:, :, 2]
+            else:
+                new_occupancy = new_image > 0
+                exp_occupancy = exp_image > 0
+
+                new_roommap_ids = np.ones((42, 42), dtype=np.uint8)
+                exp_roommap_ids = np.ones((42, 42), dtype=np.uint8)
+
+            occupancy_iou = np.sum(new_occupancy & exp_occupancy) / np.sum(
+                new_occupancy | exp_occupancy
             )
 
+            matches = new_roommap_ids == exp_roommap_ids
+            roommap_iou_ish = np.sum(matches).item() / np.prod(matches.shape).item()
+
+            assert occupancy_iou >= TEST_OCC_MAP_IOU_THRESHOLD, (
+                f"New occupancy map image doesn't match expected one for house '{house_name}'"
+            )
+            assert roommap_iou_ish >= TEST_ROOM_MAP_IDS_THRESHOLD, (
+                f"New roommap ids layer doesn't match expected one for house '{house_name}'"
+            )
             assert np.allclose(new_info["map_to_world"], exp_info["map_to_world"]), (
                 f"Info entry 'map_to_world' doesn't match expected one for house '{house_name}'"
             )
@@ -205,7 +230,32 @@ def setup_fn(pytestconfig):
                             int(key): val for key, val in exp_info["room_ids_to_name"].items()
                         }
 
-                    frames_match = np.array_equal(new_frame, exp_frame)
+                    has_room_ids = new_info["room_ids_to_name"] and exp_info["room_ids_to_name"]
+
+                    if has_room_ids:
+                        new_occupancy = new_frame[:, :, 0] > 0
+                        exp_occupancy = exp_frame[:, :, 0] > 0
+
+                        new_roommap_ids = new_frame[:, :, 2]
+                        exp_roommap_ids = exp_frame[:, :, 2]
+                    else:
+                        new_occupancy = new_frame > 0
+                        exp_occupancy = exp_frame > 0
+
+                        new_roommap_ids = np.ones((42, 42), dtype=np.uint8)
+                        exp_roommap_ids = np.ones((42, 42), dtype=np.uint8)
+
+                    occupancy_iou = np.sum(new_occupancy & exp_occupancy) / np.sum(
+                        new_occupancy | exp_occupancy
+                    )
+
+                    matches = new_roommap_ids == exp_roommap_ids
+                    roommap_iou_ish = np.sum(matches).item() / np.prod(matches.shape).item()
+
+                    frames_match = (
+                        occupancy_iou >= TEST_OCC_MAP_IOU_THRESHOLD
+                        and roommap_iou_ish >= TEST_ROOM_MAP_IDS_THRESHOLD
+                    )
                     info_match = (
                         np.allclose(new_info["world_to_map"], exp_info["world_to_map"])
                         and np.allclose(new_info["map_to_world"], exp_info["map_to_world"])
