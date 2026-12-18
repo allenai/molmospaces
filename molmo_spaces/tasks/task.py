@@ -77,6 +77,9 @@ class BaseMujocoTask(ABC):
         self.terminal_cache: list[list[bool]] = []
         self.truncated_cache: list[list[bool]] = []
         self.success_cache: list[list[bool]] = []
+        # Joint positions after every policy step, including the steps inside an action chunk
+        # that are not observed. Jerk is computed from this.
+        self.qpos_dense_cache: list[dict[str, list[float]]] = []
 
         # Policy completion tracking
         self._policy_done = False
@@ -233,6 +236,7 @@ class BaseMujocoTask(ABC):
         self.terminal_cache = []
         self.truncated_cache = []
         self.success_cache = []
+        self.qpos_dense_cache = [self._robot_qpos()]
         self._policy_done = False
         self._done_action_received = False
 
@@ -356,6 +360,12 @@ class BaseMujocoTask(ABC):
 
         # Store the action for env 0 for ActionSensors
         self.last_action = actions[0] if actions else None
+        self.qpos_dense_cache.append(self._robot_qpos())
+
+    def _robot_qpos(self) -> dict[str, list[float]]:
+        """Joint positions of the robot in env 0, in the format of the qpos sensor."""
+        qpos_dict = self._env.robots[0].robot_view.get_qpos_dict()
+        return {k: v.astype(np.float32).tolist() for k, v in qpos_dict.items()}
 
     def _observe_and_cache(
         self,
@@ -512,6 +522,7 @@ class BaseMujocoTask(ABC):
             truncateds=self.truncated_cache,
             successes=self.success_cache,
             actions=self.action_cache,
+            qpos_dense=self.qpos_dense_cache,
         )
 
         history["obs_scene"] = self.get_obs_scene()
