@@ -754,7 +754,7 @@ class ProcTHORMap(THORMap):
         data: mj.MjData | None = None,
         device_id: int | None = None,
         use_filament: bool = False,
-    ):
+    ) -> ProcTHORMap:
         """
         Generate a ProcTHORMap from a MuJoCo model with the open door path cleared.
 
@@ -1037,7 +1037,7 @@ class iTHORMap(ProcTHORMap):
         data: mj.MjData | None = None,
         device_id: int | None = None,
         use_filament: bool = False,
-    ):
+    ) -> iTHORMap:
         # We make two passes of spec/model loading:
         #  1. determine which objects are more than 1.5m above the floor
         #  2. compute the occupancy map with high objects removed
