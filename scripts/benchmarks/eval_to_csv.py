@@ -77,14 +77,14 @@ def _decode_json_sequence(raw_uint8):
 
 
 def _episode_joint_jerk(ep, dt, max_steps=None):
+    # obs/agent/qpos has one row per observation. A policy that sends action chunks is only
+    # observed once per chunk, so its rows are several steps apart and are no use for jerk at dt.
+    # qpos_dense has one row per policy step.
     raw_q = None
-    try:
-        raw_q = ep["obs"]["agent"]["qpos"][:]
-    except KeyError:
-        try:
-            raw_q = ep["actions"]["joint_pos"][:]
-        except KeyError:
-            pass
+    for group, key in (("obs/agent", "qpos_dense"), ("obs/agent", "qpos"), ("actions", "joint_pos")):
+        if group in ep and key in ep[group]:
+            raw_q = ep[group][key][:]
+            break
     if raw_q is None:
         return np.nan
     if max_steps is not None:
@@ -241,7 +241,7 @@ if __name__ == "__main__":
     parser.add_argument("policy_name", help="Name of the policy")
     parser.add_argument("--success-condition", type=str, default="at-end", help="at-end | oracle | both")
     parser.add_argument("--output-csv", default="eval_results.csv", help="Output CSV file (default: eval_results.csv)")
-    parser.add_argument("--dt", type=float, default=67/1000, help="Time step [s] (default: 0.1)")
+    parser.add_argument("--dt", type=float, default=67/1000, help="Policy time step [s] (default: 0.067)")
     parser.add_argument("--steps-per-episode", type=int, default=None, help="Max steps per episode (default: None)")
 
     args = parser.parse_args()
