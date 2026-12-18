@@ -1,6 +1,6 @@
 [project]
 name = "molmo-spaces"
-version = "0.2.9"
+version = "0.3.0"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 description = "Large scale assets and benchmarks for vision language policies"
@@ -15,17 +15,12 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
-    "attrs",
-    "beaker-py>2.0.0",
-    "boto3>=1.35.0",
     "coacd>=1.0.7",
     "compress-json>=1.1.1",
-    "decord; sys_platform == 'linux'", # For Linux
-    "eva-decord; sys_platform == 'darwin'", # For macOS
     "einops>=0.8.1",
     "ffmpeg-python>=0.2.0",
     "future>=1.0.0",
@@ -37,19 +32,11 @@ dependencies = [
     "moviepy",
     "msgpack>=1.0.6",
     "msgpack-numpy",
-    # mujoco-warp tracks MuJoCo's own version and reads enum members that MuJoCo
-    # moves between releases (mjENBL_MULTICCD became mjDSBL_MULTICCD), so it
-    # fails at import against a mujoco it does not match. mujoco's own version is
-    # pinned per extra below, so the matching mujoco-warp minor is pinned there
-    # too; this floor only rules out the pre-3.x releases.
-    "mujoco-warp>=3.5",
-    "warp-lang",
+    "mujoco~=4.2.0",
+    "mujoco-warp~=4.2.0",
     "nbstripout>=0.7.0",
     "nltk~=3.9.2",
     "numpy>=1.19.0,<3",
-    "numpy-quaternion~=2024.0.10",
-    "nvidia-ml-py",
-    "omegaconf>=2.3.0",
     "open_clip_torch~=3.2.0",
     "opencv-python",
     "pandas>=2.3.1",
@@ -72,7 +59,7 @@ dependencies = [
     "wandb>=0.18.10",
     "websockets",
     "pytest", # note (yejin): moved from dev deps since needed in Docker builds
-    "molmospaces-resources==0.0.3a2",
+    "molmospaces-resources==0.0.3a5",
     "packaging~=26.2",
 ]
 [project.optional-dependencies]
@@ -104,7 +91,7 @@ grasp = [
 housegen = [
     "p_tqdm",
     "open3d>=0.19.0",
-    # "bpy==3.6.0; os_name == 'Linux'", # removed because of challenges with docker builds - is installed separately in needed docker images
+    "bpy~=5.3.1",
 ]
 curobo = [
     "nvidia-curobo @ git+https://github.com/allenai/curobo.git@87e857d46fa5398f268c7f31d26566351be8671d",
@@ -123,17 +110,8 @@ torch-cu13 = [
 ]
 g1_humanoid = [
     "ml-collections", # molmo_spaces/utils/prompt_samplers.py's g1_molmo-ported sampler
-    # mink>=1.0 declares mujoco>=3.8.1, so it can pull mujoco forward.
     "mink", # G1 whole-body IK: robots/g1.py, pick_task_sampler_g1.py, pick_planner_policy_g1.py
     "onnxruntime>=1.18.0", # G1 whole-body controller's learned policy: controllers/g1_wbc.py
-]
-mujoco = [
-    "mujoco~=3.5.0",
-    "mujoco-warp~=3.5.0",  # keep the same minor as mujoco (see mujoco-warp above)
-]
-mujoco-filament = [
-    "mujoco @ file://${PROJECT_ROOT}/bin/wheels/mujoco-3.7.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
-    "mujoco-warp~=3.7.0",  # keep the same minor as mujoco (see mujoco-warp above)
 ]
 docs = [
     "mkdocs>=1.6.0",
@@ -166,7 +144,6 @@ environments = [
 extra-index-url = ["https://pypi.org/simple", "https://test.pypi.org/simple/"]
 
 [tool.uv.sources]
-bpy = { index = "bpy" }
 torch = [
     { index = "pytorch-cu12", extra = "torch-cu12", marker = "platform_system == 'Linux'" },
     { index = "pytorch-cu13", extra = "torch-cu13", marker = "platform_system == 'Linux'" },
@@ -177,11 +154,6 @@ torchvision = [
     { index = "pytorch-cu13", extra = "torch-cu13", marker = "platform_system == 'Linux'" },
     { index = "pytorch-cpu", extra = "torch-cpu", marker = "platform_system == 'Darwin' or platform_system == 'Linux'" },
 ]
-
-[[tool.uv.index]]
-name = "bpy"
-url = "https://download.blender.org/pypi/"
-explicit = true
 
 [[tool.uv.index]]
 name = "pytorch-cu12"
