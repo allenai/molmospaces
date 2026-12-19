@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import h5py
 import imageio
+import mujoco
 import numpy as np
 import torch
 
@@ -550,6 +551,7 @@ def save_trajectories(
     save_file_suffix: str = "",
     save_mp4s: bool = True,
     logger: logging.Logger | None = None,
+    task_horizon: int | None = None,
 ) -> Path:
     """
     Save trajectories in the expected hierarchical HDF5 format.
@@ -562,6 +564,7 @@ def save_trajectories(
         save_file_suffix: Optional suffix for filenames
         save_mp4s: Whether to save MP4 videos
         logger: Optional logger to use (defaults to module logger)
+        task_horizon: Max steps per episode from the experiment config, stored as a file attribute
 
     Expected structure:
     traj_N/
@@ -604,6 +607,9 @@ def save_trajectories(
     hdf5_path = os.path.join(save_dir, f"trajectories{save_file_suffix}.h5")
 
     with h5py.File(hdf5_path, "w") as hdf5_file:
+        hdf5_file.attrs["mujoco_version"] = mujoco.__version__
+        if task_horizon is not None:
+            hdf5_file.attrs["task_horizon"] = task_horizon
         for episode_idx, episode_data in enumerate(episodes_data):
             episode_group = hdf5_file.create_group(f"traj_{episode_idx}")
 

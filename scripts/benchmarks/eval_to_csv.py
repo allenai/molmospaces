@@ -1,6 +1,7 @@
 import os, json, tempfile
 import argparse
 import h5py
+import mujoco
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -107,9 +108,12 @@ def _combine_trajectories(folder_path):
     tmp.close()
     out = h5py.File(tmp.name, "w")
     ep = 0
+    file_attrs = defaultdict(set)
     for src_path in h5_files:
         try:
             src = h5py.File(src_path, "r")
+            for attr in ("mujoco_version", "task_horizon"):
+                file_attrs[attr].add(str(src.attrs.get(attr, "unknown")))
             for tk in [k for k in src.keys() if k.startswith("traj_")]:
                 dst = out.create_group(f"episode_{ep:04d}_{tk}")
                 _copy_group(src[tk], dst)
@@ -119,7 +123,7 @@ def _combine_trajectories(folder_path):
             print(f"Warning: skipping {src_path}: {e}")
     out.close()
     print(f"Combined {ep} episodes from {len(h5_files)} files → {tmp.name}")
-    return tmp.name
+    return tmp.name, {k: ",".join(sorted(v)) for k, v in file_attrs.items()}
 
 
 def _build_row(policy_name, category, s, t, jerk_list, report_both, oracle_s=0):
@@ -158,7 +162,13 @@ def eval_to_csv(
 ):
     report_both = success_condition == "both"
 
-    combined_h5 = _combine_trajectories(run_path)
+    combined_h5, file_attrs = _combine_trajectories(run_path)
+    if file_attrs.get("mujoco_version") != mujoco.__version__:
+        log.warning(
+            f"MuJoCo version recorded at eval time ({file_attrs.get('mujoco_version')}) differs "
+            f"from the installed version ({mujoco.__version__}); 'unknown' means the "
+            f"trajectories were saved before the version was recorded."
+        )
     per_obj = defaultdict(lambda: {"success": 0, "oracle_success": 0, "total": 0, "jerk_joint": []})
     total_s, total_os, total_n = 0, 0, 0
     all_jerk_joint = []
@@ -222,6 +232,8 @@ def eval_to_csv(
         fout.write(f"# run_path: {run_path}\n")
         fout.write(f"# dt: {dt}\n")
         fout.write(f"# max_steps: {max_steps}\n")
+        fout.write(f"# task_horizon: {file_attrs.get('task_horizon', 'unknown')}\n")
+        fout.write(f"# mujoco_version: {file_attrs.get('mujoco_version', 'unknown')}\n")
         df.to_csv(fout, index=False)
 
     summary = f"SR: {round(rate, 2)}%"
