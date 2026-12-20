@@ -1023,6 +1023,8 @@ def compare_h5_groups(g1, g2, path="/", atol=1e-6, ignore_paths=None):
 
     # Check for extra keys in g2
     for name in g2:
+        if any((path + name).endswith(ignore_suffix) for ignore_suffix in ignore_paths):
+            continue
         assert name in g1, f"Missing in first file: {path + name}"
 
 

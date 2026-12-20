@@ -364,7 +364,10 @@ def test_droid_integration(droid_config):
                 "JSON dataset to nested HDF5 groups. Regenerate test data and remove this bypass. "
                 "I am very tired."
             )
-            compare_h5_groups(f1, f2, atol=0.001, ignore_paths={"object_image_points"})
+            # qpos_dense is newer than the expected test data
+            compare_h5_groups(
+                f1, f2, atol=0.001, ignore_paths={"object_image_points", "qpos_dense"}
+            )
 
             # explicitly check that obs_scene matches
             for traj_key in f1:
@@ -493,7 +496,10 @@ def test_randomized_integration(randomized_config):
                 "JSON dataset to nested HDF5 groups. Regenerate test data and remove this bypass. "
                 "I am very tired."
             )
-            compare_h5_groups(f1, f2, atol=0.001, ignore_paths={"object_image_points"})
+            # qpos_dense is newer than the expected test data
+            compare_h5_groups(
+                f1, f2, atol=0.001, ignore_paths={"object_image_points", "qpos_dense"}
+            )
 
             # explicitly check that obs_scene matches
             for traj_key in f1:
