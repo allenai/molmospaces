@@ -80,6 +80,8 @@ class BaseMujocoTask(ABC):
         # Joint positions after every policy step, including the steps inside an action chunk
         # that are not observed. Jerk is computed from this.
         self.qpos_dense_cache: list[dict[str, list[float]]] = []
+        # Policy step at which each observation was taken
+        self.obs_step_cache: list[int] = []
 
         # Policy completion tracking
         self._policy_done = False
@@ -215,6 +217,7 @@ class BaseMujocoTask(ABC):
         self.terminal_cache.append(terminated)
         self.truncated_cache.append(truncated)
         self.success_cache.append(success)
+        self.obs_step_cache.append(self.episode_step_count)
 
         return observation, reward, terminated, truncated, info
 
@@ -237,6 +240,7 @@ class BaseMujocoTask(ABC):
         self.truncated_cache = []
         self.success_cache = []
         self.qpos_dense_cache = [self._robot_qpos()]
+        self.obs_step_cache = []
         self._policy_done = False
         self._done_action_received = False
 
@@ -523,6 +527,7 @@ class BaseMujocoTask(ABC):
             successes=self.success_cache,
             actions=self.action_cache,
             qpos_dense=self.qpos_dense_cache,
+            obs_steps=self.obs_step_cache,
         )
 
         history["obs_scene"] = self.get_obs_scene()

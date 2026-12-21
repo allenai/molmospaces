@@ -377,6 +377,11 @@ def prepare_episode_for_saving(
         del qpos_dense_array
         history.pop("qpos_dense", None)
 
+    # Add the policy step of each observation if present
+    if history.get("obs_steps"):
+        batched_data["obs_steps"] = torch.tensor(history["obs_steps"], dtype=torch.int64)
+        history.pop("obs_steps", None)
+
     # Add obs_scene if present
     if "obs_scene" in history:
         batched_data["obs_scene"] = json.dumps(history["obs_scene"])
@@ -578,6 +583,7 @@ def save_trajectories(
     │   ├── agent/
     │   │   ├── qpos (T,str_max_len)
     │   │   ├── qpos_dense (steps+1,str_max_len) - every policy step, also inside chunks
+    │   │   ├── obs_step (T,) - policy step of each observation
     │   │   └── qvel (T,str_max_len)
     │   ├── extra/
     │   │   ├── obj_start (T,7)
@@ -733,6 +739,10 @@ def _save_agent_data_from_batched(obs_group, episode_data) -> None:
         qpos_dense_numpy = episode_data["qpos_dense"].detach().cpu().numpy()
         agent_group.create_dataset("qpos_dense", data=qpos_dense_numpy, compression=COMPR)
 
+    if "obs_steps" in episode_data:
+        obs_steps_numpy = episode_data["obs_steps"].detach().cpu().numpy()
+        agent_group.create_dataset("obs_step", data=obs_steps_numpy, compression=COMPR)
+
     if "qvel" in episode_data or "qvel_dict" in episode_data:
         if "qvel" in episode_data:
             qvel_tensor = episode_data["qvel"]
@@ -746,6 +756,7 @@ EXTRA_DATA_BLACKLIST = {
     # Agent data, saved by _save_agent_data_from_batched
     "qpos",
     "qpos_dense",
+    "obs_steps",
     "qvel",
     # Actions, saved by _save_actions_from_batched (episode_group["actions"])
     "actions",

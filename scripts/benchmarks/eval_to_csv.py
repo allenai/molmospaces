@@ -77,9 +77,6 @@ def _decode_json_sequence(raw_uint8):
 
 
 def _episode_joint_jerk(ep, dt, max_steps=None):
-    # obs/agent/qpos has one row per observation. A policy that sends action chunks is only
-    # observed once per chunk, so its rows are several steps apart and are no use for jerk at dt.
-    # qpos_dense has one row per policy step.
     raw_q = None
     for group, key in (("obs/agent", "qpos_dense"), ("obs/agent", "qpos"), ("actions", "joint_pos")):
         if group in ep and key in ep[group]:
@@ -170,7 +167,12 @@ def eval_to_csv(
             ep = f[key]
 
             if "success" in ep:
-                s_arr = ep["success"][:max_steps] if max_steps is not None else ep["success"][:]
+                s_arr = ep["success"][:]
+                if max_steps is not None:
+                    if "obs/agent/obs_step" in ep:
+                        s_arr = s_arr[ep["obs/agent/obs_step"][:] < max_steps]
+                    else:
+                        s_arr = s_arr[:max_steps]
                 if report_both:
                     success = get_success_last_frame(s_arr)
                     oracle_success = get_success_any(s_arr)
