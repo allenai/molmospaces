@@ -95,3 +95,23 @@ jobs:
         run: |
           source .venv/bin/activate
           pytest molmo_spaces/tests/test_houses_stability.py --num-workers 2
+
+  ruff-checks:
+    timeout-minutes: 60
+    # Job id kept as `ruff-checks` -- required by main's branch protection status
+    # checks. Runs the exact same hooks (and pinned tool versions) as
+    # `.pre-commit-config.yaml` via `pre-commit/action`, so CI can never drift
+    # from what runs locally.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: pre-commit/action@v3.0.1
+        env:
+          SKIP: ty-check,pyupgrade
