@@ -20,6 +20,7 @@ MOCAP_TARGET_NAME = "target"
 @dataclass
 class Args(ExampleBaseArgs):
     paused: bool = False
+    parallel: bool = False
 
 
 @dataclass
@@ -117,6 +118,9 @@ def main() -> int:
 
         mj.mj_forward(model, data)
 
+    if args.parallel:
+        robot.parallel_kinematics.warmup_ik(4)
+
     gripper_movegroup_id: str | None = None
     if movegroup_ids := robot_view.get_gripper_movegroup_ids():
         gripper_movegroup_id = movegroup_ids[0]
@@ -148,17 +152,27 @@ def main() -> int:
                     target_pose[:3, 3] = data.body(MOCAP_TARGET_NAME).xpos
                     target_pose[:3, :3] = data.body(MOCAP_TARGET_NAME).xmat.reshape(3, 3)
 
-                    ik_res = robot.kinematics.ik(
-                        gripper_movegroup_id,
-                        target_pose,
-                        unlocked_move_group_ids=None,
-                        q0=robot_view.get_qpos_dict(),
-                        base_pose=robot_view.base.pose,
-                        rel_to_base=False,
-                    )
+                    if args.parallel:
+                        ik_res = robot.parallel_kinematics.ik(
+                            gripper_movegroup_id,
+                            target_pose,
+                            None,
+                            robot_view.get_qpos_dict(),
+                            robot_view.base.pose,
+                            rel_to_base=False,
+                        )
+                    else:
+                        ik_res = robot.kinematics.ik(
+                            gripper_movegroup_id,
+                            target_pose,
+                            unlocked_move_group_ids=None,
+                            q0=robot_view.get_qpos_dict(),
+                            base_pose=robot_view.base.pose,
+                            rel_to_base=False,
+                        )
 
                     if ik_res:
-                        qpos_dict = {key: val.tolist() for key, val in ik_res.items()}
+                        qpos_dict = {key: val.tolist() for key, val in ik_res.items()}  # ty: ignore
                         qpos_dict.pop(gripper_movegroup_id)
                         robot.update_control(qpos_dict)
                         robot.compute_control()

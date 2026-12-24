@@ -21,7 +21,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest]
-        python-version: [3.11]
+        python-version: [3.12]
 
     runs-on: ${{ matrix.os }}
 
@@ -52,7 +52,9 @@ jobs:
       - name: Install MolmoSpaces
         run: |
           source .venv/bin/activate
-          uv pip install --no-cache -e .[dev,mujoco,g1_humanoid,torch-cpu]
+          uv pip install --no-cache -e .[dev,g1_humanoid,torch-cpu]
+          echo "MLSPACES_ASSETS_DIR=$(pwd)/assets" >> $GITHUB_ENV
+          python -m molmo_spaces.molmo_spaces_constants
 
       - name: Run robots kinematics test
         env:
@@ -93,3 +95,23 @@ jobs:
         run: |
           source .venv/bin/activate
           pytest molmo_spaces/tests/test_houses_stability.py --num-workers 2
+
+  ruff-checks:
+    timeout-minutes: 60
+    # Job id kept as `ruff-checks` -- required by main's branch protection status
+    # checks. Runs the exact same hooks (and pinned tool versions) as
+    # `.pre-commit-config.yaml` via `pre-commit/action`, so CI can never drift
+    # from what runs locally.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: pre-commit/action@v3.0.1
+        env:
+          SKIP: ty-check,pyupgrade

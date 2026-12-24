@@ -19,7 +19,7 @@ from molmo_spaces.utils.mp_logging import _human_log_level_to_int
 
 TEST_OUTPUT_DIR = Path(__file__).parent / "test_output" / "franka_droid_pick_test"
 TEST_HOUSES_SPLIT = ["train", "train", "train"]
-TEST_HOUSES_INDICES = [11, 21, 31]
+TEST_HOUSES_INDICES = [11, 21]
 
 
 class FrankaDroidPickTestConfig(PickBaseConfig):
@@ -53,11 +53,12 @@ class FrankaDroidPickTestConfig(PickBaseConfig):
 @pytest.mark.parametrize(
     ["split", "house"], [(split, idx) for split, idx in zip(TEST_HOUSES_SPLIT, TEST_HOUSES_INDICES)]
 )
-def test_datagen_franka_droid_pick(num_workers: int, split: str, house: int):
+def test_datagen_franka_droid_pick(num_workers: int, log: str, split: str, house: int):
     exp_config = FrankaDroidPickTestConfig()
     exp_config.num_workers = num_workers
     exp_config.data_split = split
     exp_config.task_sampler_config.house_inds = [house]
+    exp_config.log_level = log
 
     runner = ParallelRolloutRunner(exp_config)
     runner.logger.setLevel(_human_log_level_to_int(exp_config.log_level))

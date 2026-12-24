@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Any
 
@@ -8,7 +10,7 @@ if TYPE_CHECKING:
 
 
 class ParallelKinematics(ABC):
-    def __init__(self, robot_config: "BaseRobotConfig"):
+    def __init__(self, robot_config: BaseRobotConfig):
         self._robot_config = robot_config
 
     @abstractmethod
@@ -77,7 +79,6 @@ class ParallelKinematics(ABC):
         Returns:
             A list of qpos dictionaries for each robot in the batch, or a single qpos dictionary if unbatched.
         """
-        raise NotImplementedError
 
     @abstractmethod
     def ik(
@@ -104,4 +105,3 @@ class ParallelKinematics(ABC):
             A list of qpos dictionaries for each robot in the batch, or a single qpos dictionary if unbatched.
                 If the solver fails to converge for a given robot, the corresponding qpos dictionary is None.
         """
-        raise NotImplementedError

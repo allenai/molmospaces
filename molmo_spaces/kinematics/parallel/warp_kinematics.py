@@ -2,17 +2,18 @@
 Provides a general-purpose, robot-agnostic, vectorized (and optionally GPU accelerated) kinematics solver.
 """
 
+from __future__ import annotations
+
 import logging
 from collections import OrderedDict
 from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING
 
-import mujoco
+import mujoco as mj
 import mujoco_warp as mjw
 import numpy as np
 import warp as wp
-from mujoco import MjData, MjModel, MjSpec
 
 from molmo_spaces.kinematics.parallel.parallel_kinematics import ParallelKinematics
 from molmo_spaces.robots.robot_views.abstract import (
@@ -31,26 +32,26 @@ logger = logging.getLogger(__name__)
 class IKBuffers:
     """Preallocated buffers for the IK solver state"""
 
-    pos_err: wp.array(dtype=wp.vec3f)
-    rot_err: wp.array(dtype=wp.vec3f)
-    jacp: wp.array3d(dtype=wp.float32)
-    jacr: wp.array3d(dtype=wp.float32)
-    q_dot: wp.array2d(dtype=wp.float32)
-    frame_pos: wp.array(dtype=wp.vec3f)
-    frame_mat: wp.array(dtype=wp.mat33f)
-    frame_bodyid: wp.array(dtype=int)
+    pos_err: wp.array[wp.vec3f]
+    rot_err: wp.array[wp.vec3f]
+    jacp: wp.array3d[wp.float32]
+    jacr: wp.array3d[wp.float32]
+    q_dot: wp.array2d[wp.float32]
+    frame_pos: wp.array[wp.vec3f]
+    frame_quat: wp.array[wp.quatf]
+    frame_bodyid: wp.array[int]
 
 
 @dataclass
 class IKArgs:
     """Preallocated buffers for the IK solver arguments"""
 
-    poses: wp.array(dtype=wp.mat44f)
-    leaf_frame_id: wp.array(dtype=int)  # single-element array (needed for pass-by-reference)
-    leaf_frame_type: wp.array(dtype=int)  # single-element array (needed for pass-by-reference)
-    damping: wp.array(dtype=wp.float32)  # single-element array (needed for pass-by-reference)
-    dt: wp.array(dtype=wp.float32)  # single-element array (needed for pass-by-reference)
-    jacobian_mask: wp.array2d(dtype=int)
+    poses: wp.array[wp.mat44f]
+    leaf_frame_id: wp.array[int]
+    leaf_frame_type: wp.array[int]
+    damping: wp.array[wp.float32]
+    dt: wp.array[wp.float32]
+    jacobian_mask: wp.array2d[int]
 
 
 @dataclass
@@ -64,95 +65,80 @@ class SolverData:
 @wp.kernel
 def get_err(
     # inputs
-    xpos: wp.array(dtype=wp.vec3f),
-    xmat: wp.array(dtype=wp.mat33f),
-    poses: wp.array(dtype=wp.mat44f),
+    xpos: wp.array[wp.vec3f],
+    xquat: wp.array[wp.quatf],
+    poses: wp.array[wp.mat44f],
     # outputs
-    pos_err: wp.array(dtype=wp.vec3f),
-    rot_err: wp.array(dtype=wp.vec3f),
+    pos_err: wp.array[wp.vec3f],
+    rot_err: wp.array[wp.vec3f],
 ):
     """Calculate the body-frame position and rotation error between the current and target poses"""
     i = wp.tid()
     frame_pos = xpos[i]
-    frame_rotmat = xmat[i]
-    target_pose = poses[i]
+    frame_quat = wp.quatf(xquat[i][1], xquat[i][2], xquat[i][3], xquat[i][0])
+    target_tf = poses[i]
 
-    # fmt: off
-    site_pose = wp.mat44(
-        frame_rotmat[0, 0], frame_rotmat[0, 1], frame_rotmat[0, 2], frame_pos[0],
-        frame_rotmat[1, 0], frame_rotmat[1, 1], frame_rotmat[1, 2], frame_pos[1],
-        frame_rotmat[2, 0], frame_rotmat[2, 1], frame_rotmat[2, 2], frame_pos[2],
-        0.0,       0.0,       0.0,       1.0,
-    )
-    # fmt: on
-    err_trf = wp.inverse(site_pose) @ target_pose
+    site_tf = wp.transform_compose(frame_pos, frame_quat, wp.vec3f(1.0))  # ty: ignore
+    err_tf = wp.inverse(site_tf) @ target_tf  # ty: ignore
+    err_pos, err_quat, _ = wp.transform_decompose(err_tf)  # ty: ignore
 
-    # fmt: off
-    rotmat = wp.mat33(
-        err_trf[0, 0], err_trf[0, 1], err_trf[0, 2],
-        err_trf[1, 0], err_trf[1, 1], err_trf[1, 2],
-        err_trf[2, 0], err_trf[2, 1], err_trf[2, 2],
-    )
-    # fmt: on
-    q = wp.quat_from_matrix(rotmat)
-    axis, angle = wp.quat_to_axis_angle(q)
-    t = wp.vec3f(err_trf[0, 3], err_trf[1, 3], err_trf[2, 3])
+    axis, angle = wp.quat_to_axis_angle(err_quat)
 
     if wp.abs(angle) < 1e-6:
-        pos_err[i] = frame_rotmat @ t
-        rot_err[i] = wp.vec3f()
+        pos_err[i] = wp.quat_rotate(frame_quat, err_pos)  # ty: ignore
+        rot_err[i] = wp.vec3f()  # ty: ignore[invalid-assignment]
     else:
-        w = axis * angle
+        twist_ang = axis * angle
         V = (
             wp.identity(3, dtype=wp.float32)
-            + (1.0 - wp.cos(angle)) / angle**2.0 * wp.skew(w)
-            + (angle - wp.sin(angle)) / angle**3.0 * wp.skew(w) @ wp.skew(w)
+            + (1.0 - wp.cos(angle)) / angle**2.0 * wp.skew(twist_ang)
+            + (angle - wp.sin(angle)) / angle**3.0 * wp.skew(twist_ang) @ wp.skew(twist_ang)
         )
-        t = wp.inverse(V) @ t
-        pos_err[i] = frame_rotmat @ t
-        rot_err[i] = frame_rotmat @ w
+        twist_lin = wp.inverse(V) @ err_pos
+        pos_err[i] = wp.quat_rotate(frame_quat, twist_lin)  # ty: ignore[invalid-assignment]
+        rot_err[i] = wp.quat_rotate(frame_quat, twist_ang)  # ty: ignore[invalid-assignment]
 
 
 @wp.kernel
 def get_jac_frame_info(
     # inputs
-    frame_id_: wp.array(dtype=int),  # single-element array
-    frame_type_: wp.array(dtype=int),  # single-element array
-    xpos: wp.array2d(dtype=wp.vec3f),
-    xmat: wp.array2d(dtype=wp.mat33f),
-    site_xpos: wp.array2d(dtype=wp.vec3f),
-    site_xmat: wp.array2d(dtype=wp.mat33f),
-    site_bodyid: wp.array(dtype=int),
+    frame_id_: wp.array[int],
+    frame_type_: wp.array[int],
+    xpos: wp.array2d[wp.vec3f],
+    xquat: wp.array2d[wp.quatf],
+    site_xpos: wp.array2d[wp.vec3f],
+    site_xquat: wp.array2d[wp.quatf],
+    site_bodyid: wp.array[int],
     # outputs
-    frame_pos: wp.array(dtype=wp.vec3f),
-    frame_mat: wp.array(dtype=wp.mat33f),
-    frame_bodyid: wp.array(dtype=int),
+    frame_pos: wp.array[wp.vec3f],
+    frame_quat: wp.array[wp.quatf],
+    frame_bodyid: wp.array[int],
 ):
     """Get the position and body ID of the frame"""
     i = wp.tid()
     frame_id = frame_id_[0]
     frame_type = frame_type_[0]
-    if frame_type == wp.static(mujoco.mjtObj.mjOBJ_SITE.value):
-        frame_pos[i] = site_xpos[i, frame_id]
-        frame_mat[i] = site_xmat[i, frame_id]
-        frame_bodyid[i] = site_bodyid[frame_id]
-    elif frame_type == wp.static(mujoco.mjtObj.mjOBJ_BODY.value):
-        frame_pos[i] = xpos[i, frame_id]
-        frame_mat[i] = xmat[i, frame_id]
-        frame_bodyid[i] = frame_id
+    if frame_type == wp.static(mj.mjtObj.mjOBJ_SITE.value):
+        frame_pos[i] = site_xpos[i, frame_id]  # ty: ignore[invalid-assignment]
+        frame_quat[i] = site_xquat[i, frame_id]  # ty: ignore[invalid-assignment]
+        frame_bodyid[i] = site_bodyid[frame_id]  # ty: ignore[invalid-assignment]
+    elif frame_type == wp.static(mj.mjtObj.mjOBJ_BODY.value):
+        frame_pos[i] = xpos[i, frame_id]  # ty: ignore[invalid-assignment]
+        frame_quat[i] = xquat[i, frame_id]  # ty: ignore[invalid-assignment]
+        frame_bodyid[i] = frame_id  # ty: ignore[invalid-assignment]
 
 
 @wp.kernel
 def mask_jacobian(
-    J: wp.array3d(dtype=wp.float32),
-    mask: wp.array2d(dtype=int),
+    J: wp.array3d[wp.float32],
+    mask: wp.array2d[int],
     nv: int,
 ):
     """Apply a column-wise mask to a (3, nv) Jacobian matrix"""
     i = wp.tid()
     for j in range(3):
         for k in range(nv):
-            J[i, j, k] = J[i, j, k] * float(mask[i, k])
+            J[i, j, k] = J[i, j, k] * float(mask[i, k])  # ty: ignore[invalid-assignment]
 
 
 mat66f = wp.types.matrix(shape=(6, 6), dtype=wp.float32)
@@ -196,16 +182,16 @@ def cholesky_solve6(H: mat66f, b: vec6f) -> vec6f:
 @wp.kernel
 def lm_step(
     # inputs
-    jacp: wp.array3d(dtype=wp.float32),
-    jacr: wp.array3d(dtype=wp.float32),
-    pos_err: wp.array(dtype=wp.vec3f),
-    rot_err: wp.array(dtype=wp.vec3f),
-    damping: wp.array(dtype=wp.float32),  # single-element array
-    dt: wp.array(dtype=wp.float32),  # single-element array
+    jacp: wp.array3d[wp.float32],
+    jacr: wp.array3d[wp.float32],
+    pos_err: wp.array[wp.vec3f],
+    rot_err: wp.array[wp.vec3f],
+    damping: wp.array[wp.float32],
+    dt: wp.array[wp.float32],
     nv: int,
     # outputs
-    qpos: wp.array2d(dtype=wp.float32),
-    q_dot: wp.array2d(dtype=wp.float32),
+    qpos: wp.array2d[wp.float32],
+    q_dot: wp.array2d[wp.float32],
 ):
     """Single step of the Levenberg-Marquardt solver."""
     i = wp.tid()
@@ -226,13 +212,13 @@ def lm_step(
             val = wp.float32(0.0)
             for k in range(nv):
                 if a < 3:
-                    Ja = jacp[i, a, k]
+                    Ja = jacp[i, a, k]  # ty: ignore[not-subscriptable]
                 else:
-                    Ja = jacr[i, a - 3, k]
+                    Ja = jacr[i, a - 3, k]  # ty: ignore[not-subscriptable]
                 if b < 3:
-                    Jb = jacp[i, b, k]
+                    Jb = jacp[i, b, k]  # ty: ignore[not-subscriptable]
                 else:
-                    Jb = jacr[i, b - 3, k]
+                    Jb = jacr[i, b - 3, k]  # ty: ignore[not-subscriptable]
                 val += Ja * Jb
             if a == b:
                 val += damping[0]
@@ -245,10 +231,10 @@ def lm_step(
     for k in range(nv):
         val = wp.float32(0.0)
         for a in range(3):
-            val += jacp[i, a, k] * x[a]
-            val += jacr[i, a, k] * x[a + 3]
-        q_dot[i, k] = val
-        qpos[i, k] += val * dt[0]
+            val += jacp[i, a, k] * x[a]  # ty: ignore[not-subscriptable]
+            val += jacr[i, a, k] * x[a + 3]  # ty: ignore[not-subscriptable]
+        q_dot[i, k] = val  # ty: ignore[invalid-assignment]
+        qpos[i, k] += val * dt[0]  # ty: ignore[not-subscriptable]
 
 
 class SimpleWarpKinematics(ParallelKinematics):
@@ -258,7 +244,7 @@ class SimpleWarpKinematics(ParallelKinematics):
     Most robots satisfy this assumption, but more complicated robots may need custom kinematics implementations.
     """
 
-    def __init__(self, robot_config: "BaseRobotConfig", device: str = "cpu"):
+    def __init__(self, robot_config: BaseRobotConfig, device: str = "cpu"):
         """
         Args:
             robot_config: The robot configuration.
@@ -267,7 +253,14 @@ class SimpleWarpKinematics(ParallelKinematics):
         super().__init__(robot_config)
         self._device = device
 
-        spec = MjSpec()
+        assert robot_config.robot_cls, (
+            f"Robot config class '{robot_config}' must have a valid robot class"
+        )
+        assert robot_config.robot_view_factory, (
+            f"Robot config class '{robot_config}' must have a valid view factory class"
+        )
+
+        spec = mj.MjSpec()
         robot_config.robot_cls.add_robot_to_scene(
             robot_config,
             spec,
@@ -276,11 +269,11 @@ class SimpleWarpKinematics(ParallelKinematics):
             quat=[1.0, 0.0, 0.0, 0.0],
             strip_meshes=True,
         )
-        self._mj_model: MjModel = spec.compile()
+        self._mj_model: mj.MjModel = spec.compile()
         with wp.ScopedDevice(self._device):
             self._mjw_model = mjw.put_model(self._mj_model)
 
-        mj_data = MjData(self._mj_model)
+        mj_data = mj.MjData(self._mj_model)
         self._robot_view = robot_config.robot_view_factory(mj_data, robot_config.robot_namespace)
 
         self._actuated_move_groups: OrderedDict[str, SimplyActuatedMoveGroup] = OrderedDict()
@@ -307,11 +300,11 @@ class SimpleWarpKinematics(ParallelKinematics):
                 ik_buffers=IKBuffers(
                     pos_err=wp.zeros(batch_size, dtype=wp.vec3f),
                     rot_err=wp.zeros(batch_size, dtype=wp.vec3f),
-                    jacp=wp.zeros((batch_size, 3, self._mj_model.nv), dtype=wp.float32),
-                    jacr=wp.zeros((batch_size, 3, self._mj_model.nv), dtype=wp.float32),
-                    q_dot=wp.zeros((batch_size, self._mj_model.nv), dtype=wp.float32),
+                    jacp=wp.zeros((batch_size, 3, self._mj_model.nv), dtype=wp.float32),  # ty: ignore
+                    jacr=wp.zeros((batch_size, 3, self._mj_model.nv), dtype=wp.float32),  # ty: ignore
+                    q_dot=wp.zeros((batch_size, self._mj_model.nv), dtype=wp.float32),  # ty: ignore
                     frame_pos=wp.zeros(batch_size, dtype=wp.vec3f),
-                    frame_mat=wp.zeros(batch_size, dtype=wp.mat33f),
+                    frame_quat=wp.zeros(batch_size, dtype=wp.quatf),
                     frame_bodyid=wp.zeros(batch_size, dtype=int),
                 ),
                 ik_args=IKArgs(
@@ -320,7 +313,7 @@ class SimpleWarpKinematics(ParallelKinematics):
                     leaf_frame_type=wp.zeros(1, dtype=int),
                     damping=wp.zeros(1, dtype=wp.float32),
                     dt=wp.zeros(1, dtype=wp.float32),
-                    jacobian_mask=wp.ones((batch_size, self._mj_model.nv), dtype=int),
+                    jacobian_mask=wp.ones((batch_size, self._mj_model.nv), dtype=int),  # ty: ignore
                 ),
             )
 
@@ -341,13 +334,17 @@ class SimpleWarpKinematics(ParallelKinematics):
     def warmup_ik(self, batch_size: int):
         self._get_data(batch_size)
 
-        mj_data = MjData(self._mj_model)
+        assert self._robot_config.robot_view_factory, (
+            f"Robot class '{self._robot_config}' must have a valid view factory"
+        )
+
+        mj_data = mj.MjData(self._mj_model)
         robot_view = self._robot_config.robot_view_factory(
             mj_data, self._robot_config.robot_namespace
         )
         for mg_id, qpos in self._robot_config.init_qpos.items():
             robot_view.get_move_group(mg_id).joint_pos = qpos
-        mujoco.mj_forward(self._mj_model, mj_data)
+        mj.mj_forward(self._mj_model, mj_data)
 
         mg_id = next(iter(self._frame_move_groups.keys()))
         pose = np.broadcast_to(
@@ -394,13 +391,13 @@ class SimpleWarpKinematics(ParallelKinematics):
         dol = {}
         for mg_id, mg in self._frame_move_groups.items():
             trf = np.repeat(np.expand_dims(np.eye(4), axis=0), batch_size, axis=0)
-            xpos, xmat = (
-                (data.xpos, data.xmat)
-                if mg.leaf_frame_type == "body"
-                else (data.site_xpos, data.site_xmat)
-            )
+            if mg.leaf_frame_type == "body":
+                xpos, xquat = data.xpos, data.xquat
+            else:
+                xpos, xquat = data.site_xpos, data.site_xquat
+
             trf[:, :3, 3] = xpos[:, mg.leaf_frame_id].numpy()
-            trf[:, :3, :3] = xmat[:, mg.leaf_frame_id].numpy()
+            trf[:, :3, :3] = xquat[:, mg.leaf_frame_id].numpy()
             if isinstance(self._robot_view.base, SimplyActuatedMoveGroup):
                 # if the base is actuated, trf is in world frame so we need to convert to base frame if necessary
                 if rel_to_base:
@@ -425,7 +422,7 @@ class SimpleWarpKinematics(ParallelKinematics):
         mjw.fwd_position(self._mjw_model, data)
 
         frame_pos = ik_buffers.frame_pos
-        frame_mat = ik_buffers.frame_mat
+        frame_quat = ik_buffers.frame_quat
         frame_bodyid = ik_buffers.frame_bodyid
         wp.launch(
             get_jac_frame_info,
@@ -434,12 +431,12 @@ class SimpleWarpKinematics(ParallelKinematics):
                 ik_args.leaf_frame_id,
                 ik_args.leaf_frame_type,
                 data.xpos,
-                data.xmat,
+                data.xquat,
                 data.site_xpos,
-                data.site_xmat,
+                data.site_xquat,
                 self._mjw_model.site_bodyid,
             ],
-            outputs=[frame_pos, frame_mat, frame_bodyid],
+            outputs=[frame_pos, frame_quat, frame_bodyid],
             device=self._device,
         )
 
@@ -449,7 +446,7 @@ class SimpleWarpKinematics(ParallelKinematics):
         wp.launch(
             get_err,
             dim=batch_size,
-            inputs=[frame_pos, frame_mat, ik_args.poses],
+            inputs=[frame_pos, frame_quat, ik_args.poses],
             outputs=[ik_buffers.pos_err, ik_buffers.rot_err],
             device=self._device,
         )
@@ -487,7 +484,7 @@ class SimpleWarpKinematics(ParallelKinematics):
         ik_args = solver_data.ik_args
 
         frame_pos = wp.zeros(batch_size, dtype=wp.vec3f)
-        frame_mat = wp.zeros(batch_size, dtype=wp.mat33f)
+        frame_quat = wp.zeros(batch_size, dtype=wp.quatf)
         frame_bodyid = ik_buffers.frame_bodyid
         wp.launch(
             get_jac_frame_info,
@@ -496,12 +493,12 @@ class SimpleWarpKinematics(ParallelKinematics):
                 ik_args.leaf_frame_id,
                 ik_args.leaf_frame_type,
                 data.xpos,
-                data.xmat,
+                data.xquat,
                 data.site_xpos,
-                data.site_xmat,
+                data.site_xquat,
                 self._mjw_model.site_bodyid,
             ],
-            outputs=[frame_pos, frame_mat, frame_bodyid],
+            outputs=[frame_pos, frame_quat, frame_bodyid],
             device=self._device,
         )
 
@@ -511,7 +508,7 @@ class SimpleWarpKinematics(ParallelKinematics):
         wp.launch(
             get_err,
             dim=batch_size,
-            inputs=[frame_pos, frame_mat, ik_args.poses],
+            inputs=[frame_pos, frame_quat, ik_args.poses],
             outputs=[pos_err, rot_err],
             device=self._device,
         )
@@ -544,6 +541,7 @@ class SimpleWarpKinematics(ParallelKinematics):
         max_iter: int = 50,
         damping: float = 1e-12,
         dt: float = 1.0,
+        **_kwargs,
     ):
         """
         Solve inverse kinematics to reach a target pose.
@@ -587,9 +585,7 @@ class SimpleWarpKinematics(ParallelKinematics):
             assert isinstance(ee_mg, MJCFFrameMixin)
             leaf_frame_id = ee_mg.leaf_frame_id
             leaf_frame_type = (
-                mujoco.mjtObj.mjOBJ_BODY
-                if ee_mg.leaf_frame_type == "body"
-                else mujoco.mjtObj.mjOBJ_SITE
+                mj.mjtObj.mjOBJ_BODY if ee_mg.leaf_frame_type == "body" else mj.mjtObj.mjOBJ_SITE
             )
 
             if isinstance(self._robot_view.base, SimplyActuatedMoveGroup):
@@ -621,12 +617,14 @@ class SimpleWarpKinematics(ParallelKinematics):
                         with wp.ScopedCapture(device=self._device) as capture:
                             self._ik_solve_step(solver_data, batch_size)
                         solver_data.ik_capture = capture
-                    wp.capture_launch(solver_data.ik_capture.graph)
+
+                    if solver_data.ik_capture.graph:
+                        wp.capture_launch(solver_data.ik_capture.graph)
                 else:
                     self._ik_solve_step(solver_data, batch_size)
                 wp.synchronize()
 
-                q_dot = solver_data.ik_buffers.q_dot.numpy()
+                q_dot = solver_data.ik_buffers.q_dot.numpy()  # ty: ignore
                 if np.all(np.linalg.norm(q_dot, axis=-1) < converge_eps):
                     logger.debug(
                         f"[SimpleWarpKinematics] Batch of size {batch_size} converged in {i} iterations"

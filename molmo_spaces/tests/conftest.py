@@ -28,6 +28,12 @@ def pytest_addoption(parser):
         action="store_true",
         help="If set, the actual tests won't run, only the last stage after all tests should finish",
     )
+    parser.addoption(
+        "--log",
+        type=str,
+        default="none",
+        help="The log level used for the internal loggers",
+    )
 
 
 @pytest.fixture
@@ -53,3 +59,8 @@ def generate_test_data(request):
 @pytest.fixture
 def dry_run(request):
     return request.config.getoption("--dry-run")
+
+
+@pytest.fixture
+def log(request):
+    return request.config.getoption("--log")
