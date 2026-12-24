@@ -234,7 +234,7 @@ exclude_also = [
 ]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 100
 exclude = [
  "scripts/",

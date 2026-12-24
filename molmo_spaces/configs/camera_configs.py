@@ -4,7 +4,7 @@ from enum import StrEnum
 
 import logging
 from abc import ABC
-from typing import ClassVar, TypeAlias, TypeVar
+from typing import ClassVar
 
 import numpy as np
 
@@ -19,8 +19,7 @@ from molmo_spaces.utils.camera_utils import (  # noqa: F401
     CameraResetCadence,
 )
 
-T = TypeVar("T")
-Triple: TypeAlias = tuple[T, T, T]
+type Triple[T] = tuple[T, T, T]
 
 
 class FisheyeImpl(StrEnum):
@@ -320,7 +319,7 @@ class EvalExocentricCameraConfig(FixedExocentricCameraConfig):
     camera_quaternion: list[float] = [-0.3633, -0.1241, 0.4263, 0.8191]
 
 
-AllCameraTypes: TypeAlias = (
+type AllCameraTypes = (
     # Before MjcfCameraConfig: it is a subclass, and pydantic resolves a union
     # left to right, so the base would swallow it and drop the fisheye fields.
     FisheyeMjcfCameraConfig
@@ -1181,7 +1180,7 @@ class FrankaEvalCameraSystem(CameraSystemConfig):
     ]
 
 
-AllCameraSystems: TypeAlias = (
+type AllCameraSystems = (
     RBY1MjcfCameraSystem
     | RBY1GoProD455CameraSystem
     | G1CameraSystem
