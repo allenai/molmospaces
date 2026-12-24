@@ -52,7 +52,9 @@ jobs:
       - name: Install MolmoSpaces
         run: |
           source .venv/bin/activate
-          uv pip install --no-cache -e .[dev,mujoco,g1_humanoid,torch-cpu]
+          uv pip install --no-cache -e .[dev,g1_humanoid,torch-cpu]
+          echo "MLSPACES_ASSETS_DIR=$(pwd)/assets" >> $GITHUB_ENV
+          python -m molmo_spaces.molmo_spaces_constants
 
       - name: Run robots kinematics test
         env:
