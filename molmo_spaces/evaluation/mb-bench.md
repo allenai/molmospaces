@@ -1,5 +1,8 @@
 # MolmoBot Benchmarks
 
+> [!WARNING]
+> Use version 0.2.9, as it's the stable version used for all benchmarks and leaderboard
+
 ## Usage
 
 We first run an evaluation like

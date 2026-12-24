@@ -8,6 +8,7 @@ from typing import Any, cast
 
 import h5py
 import imageio
+import mujoco
 import numpy as np
 import torch
 
@@ -368,6 +369,20 @@ def prepare_episode_for_saving(
         del successes_array
         history.pop("successes", None)
 
+    # Add per-step joint positions if present (one row per policy step, also inside chunks)
+    if history.get("qpos_dense"):
+        qpos_dense_array = np.stack(
+            [dict_to_byte_array(q, "qpos_dense", 2000) for q in history["qpos_dense"]]
+        )
+        batched_data["qpos_dense"] = torch.from_numpy(qpos_dense_array)
+        del qpos_dense_array
+        history.pop("qpos_dense", None)
+
+    # Add the policy step of each observation if present
+    if history.get("obs_steps"):
+        batched_data["obs_steps"] = torch.tensor(history["obs_steps"], dtype=torch.int64)
+        history.pop("obs_steps", None)
+
     # Add obs_scene if present
     if "obs_scene" in history:
         batched_data["obs_scene"] = json.dumps(history["obs_scene"])
@@ -550,6 +565,7 @@ def save_trajectories(
     save_file_suffix: str = "",
     save_mp4s: bool = True,
     logger: logging.Logger | None = None,
+    task_horizon: int | None = None,
 ) -> Path:
     """
     Save trajectories in the expected hierarchical HDF5 format.
@@ -562,12 +578,15 @@ def save_trajectories(
         save_file_suffix: Optional suffix for filenames
         save_mp4s: Whether to save MP4 videos
         logger: Optional logger to use (defaults to module logger)
+        task_horizon: Max steps per episode from the experiment config, stored as a file attribute
 
     Expected structure:
     traj_N/
     ├── obs/
     │   ├── agent/
     │   │   ├── qpos (T,str_max_len)
+    │   │   ├── qpos_dense (steps+1,str_max_len) - every policy step, also inside chunks
+    │   │   ├── obs_step (T,) - policy step of each observation
     │   │   └── qvel (T,str_max_len)
     │   ├── extra/
     │   │   ├── obj_start (T,7)
@@ -604,6 +623,9 @@ def save_trajectories(
     hdf5_path = os.path.join(save_dir, f"trajectories{save_file_suffix}.h5")
 
     with h5py.File(hdf5_path, "w") as hdf5_file:
+        hdf5_file.attrs["mujoco_version"] = mujoco.__version__
+        if task_horizon is not None:
+            hdf5_file.attrs["task_horizon"] = task_horizon
         for episode_idx, episode_data in enumerate(episodes_data):
             episode_group = hdf5_file.create_group(f"traj_{episode_idx}")
 
@@ -719,6 +741,14 @@ def _save_agent_data_from_batched(obs_group, episode_data) -> None:
     else:
         log.warning("No qpos found in episode_data, cannot save qpos!")
 
+    if "qpos_dense" in episode_data:
+        qpos_dense_numpy = episode_data["qpos_dense"].detach().cpu().numpy()
+        agent_group.create_dataset("qpos_dense", data=qpos_dense_numpy, compression=COMPR)
+
+    if "obs_steps" in episode_data:
+        obs_steps_numpy = episode_data["obs_steps"].detach().cpu().numpy()
+        agent_group.create_dataset("obs_step", data=obs_steps_numpy, compression=COMPR)
+
     if "qvel" in episode_data or "qvel_dict" in episode_data:
         if "qvel" in episode_data:
             qvel_tensor = episode_data["qvel"]
@@ -731,6 +761,8 @@ def _save_agent_data_from_batched(obs_group, episode_data) -> None:
 EXTRA_DATA_BLACKLIST = {
     # Agent data, saved by _save_agent_data_from_batched
     "qpos",
+    "qpos_dense",
+    "obs_steps",
     "qvel",
     # Actions, saved by _save_actions_from_batched (episode_group["actions"])
     "actions",

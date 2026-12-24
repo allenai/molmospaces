@@ -1,6 +1,7 @@
 import os, json, tempfile
 import argparse
 import h5py
+import mujoco
 import numpy as np
 import pandas as pd
 from pathlib import Path
@@ -78,13 +79,10 @@ def _decode_json_sequence(raw_uint8):
 
 def _episode_joint_jerk(ep, dt, max_steps=None):
     raw_q = None
-    try:
-        raw_q = ep["obs"]["agent"]["qpos"][:]
-    except KeyError:
-        try:
-            raw_q = ep["actions"]["joint_pos"][:]
-        except KeyError:
-            pass
+    for group, key in (("obs/agent", "qpos_dense"), ("obs/agent", "qpos"), ("actions", "joint_pos")):
+        if group in ep and key in ep[group]:
+            raw_q = ep[group][key][:]
+            break
     if raw_q is None:
         return np.nan
     if max_steps is not None:
@@ -107,9 +105,12 @@ def _combine_trajectories(folder_path):
     tmp.close()
     out = h5py.File(tmp.name, "w")
     ep = 0
+    file_attrs = defaultdict(set)
     for src_path in h5_files:
         try:
             src = h5py.File(src_path, "r")
+            for attr in ("mujoco_version", "task_horizon"):
+                file_attrs[attr].add(str(src.attrs.get(attr, "unknown")))
             for tk in [k for k in src.keys() if k.startswith("traj_")]:
                 dst = out.create_group(f"episode_{ep:04d}_{tk}")
                 _copy_group(src[tk], dst)
@@ -119,7 +120,7 @@ def _combine_trajectories(folder_path):
             print(f"Warning: skipping {src_path}: {e}")
     out.close()
     print(f"Combined {ep} episodes from {len(h5_files)} files → {tmp.name}")
-    return tmp.name
+    return tmp.name, {k: ",".join(sorted(v)) for k, v in file_attrs.items()}
 
 
 def _build_row(policy_name, category, s, t, jerk_list, report_both, oracle_s=0):
@@ -158,7 +159,13 @@ def eval_to_csv(
 ):
     report_both = success_condition == "both"
 
-    combined_h5 = _combine_trajectories(run_path)
+    combined_h5, file_attrs = _combine_trajectories(run_path)
+    if file_attrs.get("mujoco_version") != mujoco.__version__:
+        log.warning(
+            f"MuJoCo version recorded at eval time ({file_attrs.get('mujoco_version')}) differs "
+            f"from the installed version ({mujoco.__version__}); 'unknown' means the "
+            f"trajectories were saved before the version was recorded."
+        )
     per_obj = defaultdict(lambda: {"success": 0, "oracle_success": 0, "total": 0, "jerk_joint": []})
     total_s, total_os, total_n = 0, 0, 0
     all_jerk_joint = []
@@ -170,7 +177,12 @@ def eval_to_csv(
             ep = f[key]
 
             if "success" in ep:
-                s_arr = ep["success"][:max_steps] if max_steps is not None else ep["success"][:]
+                s_arr = ep["success"][:]
+                if max_steps is not None:
+                    if "obs/agent/obs_step" in ep:
+                        s_arr = s_arr[ep["obs/agent/obs_step"][:] < max_steps]
+                    else:
+                        s_arr = s_arr[:max_steps]
                 if report_both:
                     success = get_success_last_frame(s_arr)
                     oracle_success = get_success_any(s_arr)
@@ -222,6 +234,8 @@ def eval_to_csv(
         fout.write(f"# run_path: {run_path}\n")
         fout.write(f"# dt: {dt}\n")
         fout.write(f"# max_steps: {max_steps}\n")
+        fout.write(f"# task_horizon: {file_attrs.get('task_horizon', 'unknown')}\n")
+        fout.write(f"# mujoco_version: {file_attrs.get('mujoco_version', 'unknown')}\n")
         df.to_csv(fout, index=False)
 
     summary = f"SR: {round(rate, 2)}%"
@@ -241,7 +255,7 @@ if __name__ == "__main__":
     parser.add_argument("policy_name", help="Name of the policy")
     parser.add_argument("--success-condition", type=str, default="at-end", help="at-end | oracle | both")
     parser.add_argument("--output-csv", default="eval_results.csv", help="Output CSV file (default: eval_results.csv)")
-    parser.add_argument("--dt", type=float, default=67/1000, help="Time step [s] (default: 0.1)")
+    parser.add_argument("--dt", type=float, default=67/1000, help="Policy time step [s] (default: 0.067)")
     parser.add_argument("--steps-per-episode", type=int, default=None, help="Max steps per episode (default: None)")
 
     args = parser.parse_args()
